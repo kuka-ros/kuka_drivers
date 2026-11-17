@@ -334,34 +334,12 @@ def launch_setup(context, *args, **kwargs):
         prefix=prefix_cmd,
     )
 
-    # Spawn controllers
-    def controller_spawner(controller_name, prefix_cmd, param_file=None, activate=False):
-        arg_list = [
-            controller_name,
-            "-c",
-            "controller_manager",
-            "-n",
-            ns,
-        ]
-
-        # Add param-file if it's provided
-        if param_file:
-            arg_list.extend(["--param-file", param_file])
-
-        if not activate:
-            arg_list.append("--inactive")
-
-        return Node(
-            package="controller_manager",
-            executable="spawner",
-            prefix=prefix_cmd,
-            arguments=arg_list,
-        )
-
+    # Spawn controllers with one spawner process, using per-controller options.
+    # If no chain of controllers is specified, this order will be kept in the update sequence.
     controllers = {
-        "joint_state_broadcaster": None,
         "joint_trajectory_controller": config_file(jtc_config_param),
         "event_broadcaster": config_file("kuka_event_broadcaster_config.yaml"),
+        "joint_state_broadcaster": None,
     }
 
     if use_gpio:
@@ -376,16 +354,26 @@ def launch_setup(context, *args, **kwargs):
             "kuka_brake_test_controller_config.yaml"
         )
 
-    controller_spawners = [
-        controller_spawner(name, prefix_cmd, param_file)
-        for name, param_file in controllers.items()
-    ]
+    controller_spawner_args = ["-c", "controller_manager", "-n", ns]
+    for name, param_file in controllers.items():
+        controller_spawner_args.extend(["--controller", name])
+        if param_file:
+            controller_spawner_args.extend(["--param-file", param_file])
+        controller_spawner_args.append("--inactive")
+
+    controller_spawner = Node(
+        package="controller_manager",
+        executable="spawner",
+        prefix=prefix_cmd,
+        arguments=controller_spawner_args,
+    )
 
     nodes_to_start = [
         control_node,
         robot_manager_node,
         robot_state_publisher,
-    ] + controller_spawners
+        controller_spawner,
+    ]
 
     if enable_rsi_monitoring.perform(context) == "true":
         monitor_rsi_port = int(client_port.perform(context))
