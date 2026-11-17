@@ -69,6 +69,9 @@ def launch_setup(context, *args, **kwargs):
     rt_core = LaunchConfiguration("rt_core")
     rt_prio = LaunchConfiguration("rt_prio")
     lock_memory = LaunchConfiguration("lock_memory")
+    is_async = LaunchConfiguration("is_async")
+    async_thread_priority = LaunchConfiguration("async_thread_priority")
+    async_affinity = LaunchConfiguration("async_affinity")
     enable_rsi_monitoring = LaunchConfiguration("enable_rsi_monitoring")
     enable_krmsgnet_bridge = LaunchConfiguration("enable_krmsgnet_bridge")
     if ns.perform(context) == "":
@@ -255,6 +258,15 @@ def launch_setup(context, *args, **kwargs):
         " ",
         "rsi_xml_config_file:=",
         rsi_xml_config_file,
+        " ",
+        "is_async:=",
+        is_async,
+        " ",
+        "async_thread_priority:=",
+        async_thread_priority,
+        " ",
+        "async_affinity:=",
+        async_affinity,
     ]
 
     if use_external_axis_value:
@@ -520,6 +532,18 @@ def generate_launch_description():
             description=("The priority of the thread that runs the control loop"),
         )
     )
+    launch_arguments.append(
+        DeclareLaunchArgument(
+            "is_async",
+            default_value="true",
+            choices=["true", "false"],
+            description="Run the robot hardware interface asynchronously",
+        )
+    )
+    launch_arguments.append(
+        DeclareLaunchArgument("async_thread_priority", default_value="69")
+    )
+    launch_arguments.append(DeclareLaunchArgument("async_affinity", default_value="[]"))
     launch_arguments.append(
         DeclareLaunchArgument(
             "non_rt_cores",
