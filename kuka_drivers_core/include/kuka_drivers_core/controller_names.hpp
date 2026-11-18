@@ -24,6 +24,7 @@ static constexpr char GPIO_CONTROLLER[] = "gpio_controller";
 static constexpr char CONTROL_MODE_HANDLER[] = "control_mode_handler";
 static constexpr char BRAKE_TEST_CONTROLLER[] = "kuka_brake_test_controller";
 static constexpr char EVENT_BROADCASTER[] = "event_broadcaster";
+static constexpr char UPDATE_START_CONTROLLER[] = "update_start_controller";
 static constexpr char FRI_CONFIGURATION_CONTROLLER[] = "fri_configuration_controller";
 static constexpr char FRI_STATE_BROADCASTER[] = "fri_state_broadcaster";
 static constexpr char KSS_MESSAGE_HANDLER[] = "kss_message_handler";
