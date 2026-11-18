@@ -1,0 +1,5 @@
+<library path="kuka_update_start_controller">
+  <class name="kuka_controllers/UpdateStartController" type="kuka_controllers::UpdateStartController" base_class_type="controller_interface::ControllerInterface">
+    <description>Marks the start of each controller update cycle.</description>
+  </class>
+</library>

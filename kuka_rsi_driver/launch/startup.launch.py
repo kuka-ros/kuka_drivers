@@ -349,8 +349,8 @@ def launch_setup(context, *args, **kwargs):
     # Spawn controllers with one spawner process, using per-controller options.
     # If no chain of controllers is specified, this order will be kept in the update sequence.
     controllers = {
+        "update_start_controller": config_file("kuka_update_start_controller_config.yaml"),
         "joint_trajectory_controller": config_file(jtc_config_param),
-        "event_broadcaster": config_file("kuka_event_broadcaster_config.yaml"),
         "joint_state_broadcaster": None,
     }
 
@@ -365,6 +365,8 @@ def launch_setup(context, *args, **kwargs):
         controllers["kuka_brake_test_controller"] = config_file(
             "kuka_brake_test_controller_config.yaml"
         )
+
+    controllers["event_broadcaster"] = config_file("kuka_event_broadcaster_config.yaml")
 
     controller_spawner_args = ["-c", "controller_manager", "-n", ns]
     for name, param_file in controllers.items():

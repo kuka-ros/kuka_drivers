@@ -6,6 +6,8 @@
       allow_controller_activation_with_inactive_hardware: true
       deactivate_controllers_on_hardware_self_deactivate: false
 
+    update_start_controller:
+      type: kuka_controllers/UpdateStartController
     joint_state_broadcaster:
       type: joint_state_broadcaster/JointStateBroadcaster
     joint_trajectory_controller:

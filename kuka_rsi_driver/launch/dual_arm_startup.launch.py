@@ -309,33 +309,13 @@ def launch_setup(context, *args, **kwargs):
         prefix=prefix_cmd,
     )
 
-    # Spawn controllers
-    def controller_spawner(controller_name, prefix_cmd, param_file=None, activate=False):
-        arg_list = [
-            controller_name,
-            "-c",
-            "controller_manager",
-            "-n",
-            ns,
-        ]
-        if param_file:
-            arg_list.extend(["--param-file", param_file])
-        if not activate:
-            arg_list.append("--inactive")
-
-        return Node(
-            package="controller_manager",
-            executable="spawner",
-            prefix=prefix_cmd,
-            arguments=arg_list,
-        )
-
+    # A single spawner preserves the load order between both cycle markers.
     controllers = {
+        "update_start_controller": config_file("kuka_update_start_controller_config_dual_arm.yaml"),
         "joint_state_broadcaster": None,
         "joint_trajectory_controller": config_file(
             "joint_trajectory_controller_config_dual_arm.yaml"
         ),
-        "event_broadcaster": config_file("kuka_event_broadcaster_config_dual_arm.yaml"),
     }
 
     if use_gpio:
@@ -354,16 +334,28 @@ def launch_setup(context, *args, **kwargs):
             "kuka_brake_test_controller_config_dual_arm.yaml"
         )
 
-    controller_spawners = [
-        controller_spawner(name, prefix_cmd, param_file)
-        for name, param_file in controllers.items()
-    ]
+    controllers["event_broadcaster"] = config_file("kuka_event_broadcaster_config_dual_arm.yaml")
+
+    controller_spawner_args = ["-c", "controller_manager", "-n", ns]
+    for name, param_file in controllers.items():
+        controller_spawner_args.extend(["--controller", name])
+        if param_file:
+            controller_spawner_args.extend(["--param-file", param_file])
+        controller_spawner_args.append("--inactive")
+
+    controller_spawner = Node(
+        package="controller_manager",
+        executable="spawner",
+        prefix=prefix_cmd,
+        arguments=controller_spawner_args,
+    )
 
     nodes_to_start = [
         control_node,
         robot_manager_node,
         robot_state_publisher,
-    ] + controller_spawners
+        controller_spawner,
+    ]
 
     return nodes_to_start
 
