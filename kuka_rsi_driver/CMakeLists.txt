@@ -31,6 +31,7 @@ include_directories(include)
 add_library(
   ${PROJECT_NAME} SHARED
   src/hardware_interface_rsi_base.cpp
+  src/interpolation_count_tracker.cpp
   src/rsi_xml_configuration_parser.cpp
   src/hardware_interface_eki_rsi.cpp
   src/hardware_interface_rsi_only.cpp
@@ -73,6 +74,14 @@ install(
 )
 
 if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(
+    test_interpolation_count_tracker
+    test/test_interpolation_count_tracker.cpp
+    src/interpolation_count_tracker.cpp
+  )
+  target_compile_definitions(
+    test_interpolation_count_tracker PRIVATE "KUKA_RSI_DRIVER_BUILDING_LIBRARY")
   find_package(launch_testing_ament_cmake)
   add_launch_test(test/test_driver_startup_rsi_only.py)
   add_launch_test(test/test_driver_startup_eki_rsi.py)
