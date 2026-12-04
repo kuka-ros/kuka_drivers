@@ -12,7 +12,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <algorithm>
+#include <cmath>
 #include <limits>
+#include <stdexcept>
 #include <vector>
 
 #include "hardware_interface/types/hardware_interface_type_values.hpp"
@@ -34,19 +37,6 @@ CallbackReturn KukaRSIHardwareInterfaceBase::on_init(
   {
     return CallbackReturn::ERROR;
   }
-
-  interface_data_.position_states.resize(
-    info_.joints.size(), std::numeric_limits<double>::quiet_NaN());
-  interface_data_.velocity_states.resize(
-    info_.joints.size(), std::numeric_limits<double>::quiet_NaN());
-  interface_data_.torque_states.resize(
-    info_.joints.size(), std::numeric_limits<double>::quiet_NaN());
-  interface_data_.position_commands.resize(
-    info_.joints.size(), std::numeric_limits<double>::quiet_NaN());
-  interface_data_.velocity_commands.resize(
-    info_.joints.size(), std::numeric_limits<double>::quiet_NaN());
-  interface_data_.torque_commands.resize(
-    info_.joints.size(), std::numeric_limits<double>::quiet_NaN());
 
   for (const auto & joint : info_.joints)
   {
@@ -149,35 +139,23 @@ CallbackReturn KukaRSIHardwareInterfaceBase::on_init(
     return CallbackReturn::ERROR;
   }
 
-  // Save the mapping of GPIO states to commands
-  for (const auto & command_interface : gpio.command_interfaces)
+  // Keep the configured RSI types in info_, but expose doubles to ROS controllers.
+  for (auto * interfaces : {&gpio_command_interfaces_, &gpio_state_interfaces_})
   {
-    // Find the corresponding state interface for each command interface and connect them based on
-    // their names
-    auto it = std::find_if(
-      gpio.state_interfaces.begin(), gpio.state_interfaces.end(),
-      [&command_interface](const hardware_interface::InterfaceInfo & state_interface)
-      { return state_interface.name == command_interface.name; });
-    if (it != gpio.state_interfaces.end())
+    for (auto & [name, description] : *interfaces)
     {
-      runtime_state_.gpio_states_to_commands_map.push_back(
-        std::distance(gpio.state_interfaces.begin(), it));
-    }
-    else
-    {
-      runtime_state_.gpio_states_to_commands_map.push_back(
-        -1);  // Not found, use -1 as a placeholder
+      auto & interface = description.interface_info;
+      if (interface.initial_value.empty() || interface.initial_value == "false")
+      {
+        interface.initial_value = "0";
+      }
+      else if (interface.initial_value == "true")
+      {
+        interface.initial_value = "1";
+      }
+      interface.data_type = "double";
     }
   }
-
-  interface_data_.gpio_states.resize(gpio.state_interfaces.size(), 0.0);
-  interface_data_.gpio_commands.resize(gpio.command_interfaces.size(), 0.0);
-
-  // For plain RSI setup, there is no event broadcaster from the server, server events are published
-  // based on HWIF logic to enable reactivation after an error
-  // Locking is taken care of in resource manager (read, write, on_activate, on_deactivate)
-  event_state_.server_state =
-    static_cast<double>(kuka_drivers_core::HardwareEvent::HARDWARE_EVENT_UNSPECIFIED);
 
   auto info = get_hardware_info();
   runtime_state_.is_async_hardware = info.is_async;
@@ -191,65 +169,25 @@ CallbackReturn KukaRSIHardwareInterfaceBase::on_init(
   return CallbackReturn::SUCCESS;
 }
 
-std::vector<hardware_interface::StateInterface>
-KukaRSIHardwareInterfaceBase::export_state_interfaces()
+std::vector<hardware_interface::InterfaceDescription>
+KukaRSIHardwareInterfaceBase::export_unlisted_state_interface_descriptions()
 {
-  std::vector<hardware_interface::StateInterface> state_interfaces;
-  for (size_t i = 0; i < info_.joints.size(); i++)
-  {
-    state_interfaces.emplace_back(
-      info_.joints[i].name, hardware_interface::HW_IF_POSITION,
-      &interface_data_.position_states[i]);
-    state_interfaces.emplace_back(
-      info_.joints[i].name, hardware_interface::HW_IF_VELOCITY,
-      &interface_data_.velocity_states[i]);
-    state_interfaces.emplace_back(
-      info_.joints[i].name, hardware_interface::HW_IF_EFFORT, &interface_data_.torque_states[i]);
-  }
-
-  for (size_t i = 0; i < info_.gpios[0].state_interfaces.size(); i++)
-  {
-    state_interfaces.emplace_back(
-      hardware_interface::IO_PREFIX, info_.gpios[0].state_interfaces[i].name,
-      &interface_data_.gpio_states[i]);
-  }
-
-  state_interfaces.emplace_back(
-    interface_prefix_ + hardware_interface::STATE_PREFIX, hardware_interface::SERVER_STATE,
-    &event_state_.server_state);
-
-  return state_interfaces;
+  hardware_interface::InterfaceInfo server_state;
+  server_state.name = hardware_interface::SERVER_STATE;
+  server_state.data_type = "double";
+  server_state.initial_value = std::to_string(
+    static_cast<double>(kuka_drivers_core::HardwareEvent::HARDWARE_EVENT_UNSPECIFIED));
+  return {{interface_prefix_ + hardware_interface::STATE_PREFIX, server_state}};
 }
 
-std::vector<hardware_interface::CommandInterface>
-KukaRSIHardwareInterfaceBase::export_command_interfaces()
+std::vector<hardware_interface::InterfaceDescription>
+KukaRSIHardwareInterfaceBase::export_unlisted_command_interface_descriptions()
 {
-  RCLCPP_INFO(logger_, "Exporting command interfaces");
-  std::vector<hardware_interface::CommandInterface> command_interfaces;
-  for (size_t i = 0; i < info_.joints.size(); i++)
-  {
-    command_interfaces.emplace_back(
-      info_.joints[i].name, hardware_interface::HW_IF_POSITION,
-      &interface_data_.position_commands[i]);
-    command_interfaces.emplace_back(
-      info_.joints[i].name, hardware_interface::HW_IF_VELOCITY,
-      &interface_data_.velocity_commands[i]);
-    command_interfaces.emplace_back(
-      info_.joints[i].name, hardware_interface::HW_IF_EFFORT, &interface_data_.torque_commands[i]);
-  }
-
-  for (size_t i = 0; i < info_.gpios[0].command_interfaces.size(); i++)
-  {
-    command_interfaces.emplace_back(
-      hardware_interface::IO_PREFIX, info_.gpios[0].command_interfaces[i].name,
-      &interface_data_.gpio_commands[i]);
-  }
-
-  command_interfaces.emplace_back(
-    interface_prefix_ + hardware_interface::CONFIG_PREFIX, hardware_interface::INTERPOLATION_COUNT,
-    &control_state_.interpolation_count_command);
-
-  return command_interfaces;
+  hardware_interface::InterfaceInfo interpolation_count;
+  interpolation_count.name = hardware_interface::INTERPOLATION_COUNT;
+  interpolation_count.data_type = "double";
+  interpolation_count.initial_value = "0";
+  return {{interface_prefix_ + hardware_interface::CONFIG_PREFIX, interpolation_count}};
 }
 
 CallbackReturn KukaRSIHardwareInterfaceBase::on_cleanup(const rclcpp_lifecycle::State &)
@@ -262,14 +200,15 @@ return_type KukaRSIHardwareInterfaceBase::read(const rclcpp::Time &, const rclcp
 {
   {
     std::lock_guard<std::mutex> lk(event_state_.event_mutex);
-    event_state_.server_state = static_cast<double>(event_state_.last_event);
+    set_state(
+      interface_prefix_ + hardware_interface::STATE_PREFIX + "/" + hardware_interface::SERVER_STATE,
+      static_cast<double>(event_state_.last_event));
   }
 
   // The first packet is received at activation, Read() should not be called before
   // Add short sleep to avoid RT thread eating CPU
   if (!runtime_state_.is_active)
   {
-    std::this_thread::sleep_for(std::chrono::milliseconds(2));
     return return_type::OK;
   }
 
@@ -285,7 +224,9 @@ return_type KukaRSIHardwareInterfaceBase::write(const rclcpp::Time &, const rclc
     return return_type::OK;
   }
 
-  uint32_t current_count = static_cast<uint32_t>(control_state_.interpolation_count_command);
+  const auto interpolation_count_name = interface_prefix_ + hardware_interface::CONFIG_PREFIX +
+                                        "/" + hardware_interface::INTERPOLATION_COUNT;
+  uint32_t current_count = static_cast<uint32_t>(get_command(interpolation_count_name));
   // Skip validation while count is 0: EventBroadcaster only increments after all HW interfaces
   // report CONTROL_STARTED
   if (current_count > 0 && diagnostics_state_.interpolation_count_initialized)
@@ -299,7 +240,8 @@ return_type KukaRSIHardwareInterfaceBase::write(const rclcpp::Time &, const rclc
     {
       current_count = kuka_drivers_core::hardware_interface_utils::WaitForInterpolationCount(
         expected_count, current_count, runtime_state_.is_async_hardware,
-        [this]() { return static_cast<uint32_t>(control_state_.interpolation_count_command); });
+        [this, &interpolation_count_name]()
+        { return static_cast<uint32_t>(get_command(interpolation_count_name)); });
 
       if (current_count != expected_count && runtime_state_.is_active)
       {
@@ -431,24 +373,35 @@ void KukaRSIHardwareInterfaceBase::Read(const int64_t request_timeout)
     const auto & positions = req_message.GetMeasuredPositions();
     const auto & gpio_values = req_message.GetGPIOValues();
 
-    std::copy(positions.cbegin(), positions.cend(), interface_data_.position_states.begin());
+    for (size_t i = 0; i < info_.joints.size(); ++i)
+    {
+      set_state(info_.joints[i].name + "/" + hardware_interface::HW_IF_POSITION, positions[i]);
+    }
     if (optional_interface_flags_.has_velocity_state_interface)
     {
       const auto & velocities = req_message.GetMeasuredVelocities();
-      std::copy(velocities.cbegin(), velocities.cend(), interface_data_.velocity_states.begin());
+      for (size_t i = 0; i < info_.joints.size(); ++i)
+      {
+        set_state(info_.joints[i].name + "/" + hardware_interface::HW_IF_VELOCITY, velocities[i]);
+      }
     }
     if (optional_interface_flags_.has_torque_state_interface)
     {
       const auto & torques = req_message.GetMeasuredTorques();
-      std::copy(torques.cbegin(), torques.cend(), interface_data_.torque_states.begin());
+      for (size_t i = 0; i < info_.joints.size(); ++i)
+      {
+        set_state(info_.joints[i].name + "/" + hardware_interface::HW_IF_EFFORT, torques[i]);
+      }
     }
     // Save IO states
-    for (size_t i = 0; i < interface_data_.gpio_states.size(); i++)
+    for (size_t i = 0; i < info_.gpios[0].state_interfaces.size(); i++)
     {
-      auto value = gpio_values.at(i)->GetValue();
+      const auto & state_interface = info_.gpios[0].state_interfaces[i];
+      const auto name = info_.gpios[0].name + "/" + state_interface.name;
+      const auto value = gpio_values.at(i)->GetValue();
       if (value.has_value())
       {
-        interface_data_.gpio_states[i] = value.value();
+        set_state(name, value.value());
       }
       else
       {
@@ -471,7 +424,10 @@ void KukaRSIHardwareInterfaceBase::Read(const int64_t request_timeout)
   }
   else
   {
-    RCLCPP_ERROR(logger_, "Failed to receive motion state %s", motion_state_status.message);
+    RCLCPP_ERROR(
+      logger_, "Failed to receive RSI motion state while listening on %s:%s: %s",
+      info_.hardware_parameters.at("client_ip").c_str(),
+      info_.hardware_parameters.at("client_port").c_str(), motion_state_status.message);
     set_server_event(kuka_drivers_core::HardwareEvent::ERROR);
   }
 }
@@ -510,12 +466,11 @@ bool KukaRSIHardwareInterfaceBase::CheckJointStateInterfaces(
 
 void KukaRSIHardwareInterfaceBase::CopyGPIOStatesToCommands()
 {
-  for (size_t i = 0; i < runtime_state_.gpio_states_to_commands_map.size(); i++)
+  for (const auto & [name, description] : gpio_command_interfaces_)
   {
-    if (runtime_state_.gpio_states_to_commands_map[i] != -1)
+    if (gpio_state_interfaces_.find(name) != gpio_state_interfaces_.end())
     {
-      interface_data_.gpio_commands[i] =
-        interface_data_.gpio_states[runtime_state_.gpio_states_to_commands_map[i]];
+      set_command(name, get_state(name));
     }
   }
 }
@@ -526,8 +481,6 @@ kuka::external::control::kss::GPIOConfiguration KukaRSIHardwareInterfaceBase::Pa
   kuka::external::control::kss::GPIOConfiguration gpio_config;
   gpio_config.name = info.name;
   gpio_config.enable_limits = info.enable_limits;
-  // TODO(komaromi): This might not work from Kilted kaiju onward the get_optional function in the
-  // handle since it is only accepting double and bool
   if (info.data_type == "BOOL" || info.data_type == "bool")
   {
     gpio_config.value_type = kuka::external::control::GPIOValueType::BOOL;
@@ -612,6 +565,10 @@ CallbackReturn KukaRSIHardwareInterfaceBase::extended_activation(const rclcpp_li
 {
   ResetDiagnostics();
 
+  // The status arrives on the mxA thread; read() may not have copied it yet.
+  control_state_.status_manager.UpdateStateInterfaces(
+    *this, unlisted_state_interfaces_, interface_prefix_);
+
   if (control_state_.status_manager.IsEmergencyStopActive())
   {
     RCLCPP_ERROR(logger_, "Emergency stop is active. Cannot activate hardware interface.");
@@ -640,7 +597,8 @@ CallbackReturn KukaRSIHardwareInterfaceBase::extended_activation(const rclcpp_li
         RCLCPP_ERROR(logger_, "Timeout waiting for drives to power on. Check robot state.");
         return CallbackReturn::FAILURE;
       }
-      control_state_.status_manager.UpdateStateInterfaces();
+      control_state_.status_manager.UpdateStateInterfaces(
+        *this, unlisted_state_interfaces_, interface_prefix_);
       std::this_thread::sleep_for(KukaRSIHardwareInterfaceBase::DRIVES_POWERED_CHECK_INTERVAL);
     }
     RCLCPP_INFO(logger_, "Drives successfully powered on");
@@ -649,8 +607,10 @@ CallbackReturn KukaRSIHardwareInterfaceBase::extended_activation(const rclcpp_li
   // Set control mode and cycle time before sending Start request
   ChangeCycleTime();
 
+  const auto hw_control_mode_command = get_command(
+    interface_prefix_ + hardware_interface::CONFIG_PREFIX + "/" + hardware_interface::CONTROL_MODE);
   const auto control_mode =
-    static_cast<kuka::external::control::ControlMode>(control_state_.hw_control_mode_command);
+    static_cast<kuka::external::control::ControlMode>(hw_control_mode_command);
 
   kuka::external::control::Status control_status = robot_ptr_->StartControlling(control_mode);
   if (control_status.return_code == kuka::external::control::ReturnCode::ERROR)
@@ -660,22 +620,36 @@ CallbackReturn KukaRSIHardwareInterfaceBase::extended_activation(const rclcpp_li
   }
 
   control_state_.prev_control_mode =
-    static_cast<kuka_drivers_core::ControlMode>(control_state_.hw_control_mode_command);
+    static_cast<kuka_drivers_core::ControlMode>(hw_control_mode_command);
 
   // We must first receive the initial position of the robot
   // We set a longer timeout, since the first message might not arrive all that fast
   Read(5 * READ_TIMEOUT_MS);
-  std::copy(
-    interface_data_.position_states.cbegin(), interface_data_.position_states.cend(),
-    interface_data_.position_commands.begin());
-  if (optional_interface_flags_.has_velocity_command_interface)
+  if (!runtime_state_.msg_received)
   {
-    std::fill(
-      interface_data_.velocity_commands.begin(), interface_data_.velocity_commands.end(), 0.0);
+    RCLCPP_ERROR(
+      logger_,
+      "Activation failed because no RSI motion state was received. Check client IP/port and the "
+      "RSI configuration on the controller.");
+    robot_ptr_->CancelRsiProgram();
+    return CallbackReturn::FAILURE;
   }
-  if (optional_interface_flags_.has_torque_command_interface)
+
+  for (const auto & [name, description] : joint_command_interfaces_)
   {
-    std::fill(interface_data_.torque_commands.begin(), interface_data_.torque_commands.end(), 0.0);
+    const auto & interface = description.get_interface_name();
+    if (interface == hardware_interface::HW_IF_POSITION)
+    {
+      set_command(name, get_state(name));
+    }
+    else if (
+      (interface == hardware_interface::HW_IF_VELOCITY &&
+       optional_interface_flags_.has_velocity_command_interface) ||
+      (interface == hardware_interface::HW_IF_EFFORT &&
+       optional_interface_flags_.has_torque_command_interface))
+    {
+      set_command(name, 0.0);
+    }
   }
   CopyGPIOStatesToCommands();
   Write();
@@ -731,10 +705,12 @@ CallbackReturn KukaRSIHardwareInterfaceBase::extended_deactivation(const rclcpp_
       {
         RCLCPP_ERROR(logger_, "Timeout waiting for drives to power off. Check robot state.");
         // Return success, as drives off signal is not received in Office mode for iiQKA.OS2
-        control_state_.status_manager.UpdateStateInterfaces();
+        control_state_.status_manager.UpdateStateInterfaces(
+          *this, unlisted_state_interfaces_, interface_prefix_);
         return CallbackReturn::SUCCESS;
       }
-      control_state_.status_manager.UpdateStateInterfaces();
+      control_state_.status_manager.UpdateStateInterfaces(
+        *this, unlisted_state_interfaces_, interface_prefix_);
       std::this_thread::sleep_for(KukaRSIHardwareInterfaceBase::DRIVES_POWERED_CHECK_INTERVAL);
     }
     RCLCPP_INFO(logger_, "Drives successfully powered off");
@@ -748,19 +724,30 @@ void KukaRSIHardwareInterfaceBase::Write()
   // Write values to hardware interface
   auto & control_signal = robot_ptr_->GetControlSignal();
   control_signal.AddJointPositionValues(
-    interface_data_.position_commands.cbegin(), interface_data_.position_commands.cend());
+    info_.joints.cbegin(), info_.joints.cend(),
+    [this](const hardware_interface::ComponentInfo & joint)
+    { return get_command(joint.name + "/" + hardware_interface::HW_IF_POSITION); });
   if (optional_interface_flags_.has_velocity_command_interface)
   {
     control_signal.AddVelocityValues(
-      interface_data_.velocity_commands.cbegin(), interface_data_.velocity_commands.cend());
+      info_.joints.cbegin(), info_.joints.cend(),
+      [this](const hardware_interface::ComponentInfo & joint)
+      { return get_command(joint.name + "/" + hardware_interface::HW_IF_VELOCITY); });
   }
   if (optional_interface_flags_.has_torque_command_interface)
   {
     control_signal.AddTorqueValues(
-      interface_data_.torque_commands.cbegin(), interface_data_.torque_commands.cend());
+      info_.joints.cbegin(), info_.joints.cend(),
+      [this](const hardware_interface::ComponentInfo & joint)
+      { return get_command(joint.name + "/" + hardware_interface::HW_IF_EFFORT); });
   }
   control_signal.AddGPIOValues(
-    interface_data_.gpio_commands.cbegin(), interface_data_.gpio_commands.cend());
+    info_.gpios[0].command_interfaces.cbegin(), info_.gpios[0].command_interfaces.cend(),
+    [this](const hardware_interface::InterfaceInfo & info)
+    {
+      const auto name = info_.gpios[0].name + "/" + info.name;
+      return get_command(name);
+    });
 
   // measure elapsed time since last motion state message
   // No need to check msg_received_ here, as Write() is only called when msg_received_ is true
@@ -795,7 +782,8 @@ void KukaRSIHardwareInterfaceBase::ResetDiagnostics()
 
 kuka::external::control::Status KukaRSIHardwareInterfaceBase::ChangeCycleTime()
 {
-  const RsiCycleTime cycle_time = static_cast<RsiCycleTime>(control_state_.cycle_time_command);
+  const RsiCycleTime cycle_time = static_cast<RsiCycleTime>(get_command(
+    interface_prefix_ + hardware_interface::CONFIG_PREFIX + "/" + hardware_interface::CYCLE_TIME));
 
   if (control_state_.prev_cycle_time != cycle_time)
   {
@@ -818,8 +806,12 @@ void KukaRSIHardwareInterfaceBase::initialize_command_interfaces(
 {
   control_state_.prev_control_mode = control_mode;
   control_state_.prev_cycle_time = cycle_time;
-  control_state_.hw_control_mode_command = static_cast<double>(control_mode);
-  control_state_.cycle_time_command = static_cast<double>(cycle_time);
+  set_command(
+    interface_prefix_ + hardware_interface::CONFIG_PREFIX + "/" + hardware_interface::CONTROL_MODE,
+    static_cast<double>(control_mode));
+  set_command(
+    interface_prefix_ + hardware_interface::CONFIG_PREFIX + "/" + hardware_interface::CYCLE_TIME,
+    static_cast<double>(cycle_time));
 }
 
 bool KukaRSIHardwareInterfaceBase::LoadXmlConfig(

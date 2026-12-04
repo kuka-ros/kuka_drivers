@@ -1,0 +1,5 @@
+kuka_krmsgnet_bridge:
+  ros__parameters:
+    port: 65000
+    # These INFO messages are emitted repeatedly and can spam the topic.
+    message_number_filter: [414, 5001]

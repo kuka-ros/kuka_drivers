@@ -258,10 +258,9 @@ def launch_setup(context, *args, **kwargs):
 
     control_node = Node(
         namespace=ns,
-        package="kuka_drivers_core",
-        executable="control_node",
+        package="controller_manager",
+        executable="ros2_control_node",
         parameters=[
-            robot_description,
             controller_config_file,
             {
                 "cpu_affinity": int(rt_core.perform(context)),
@@ -270,6 +269,8 @@ def launch_setup(context, *args, **kwargs):
                 "hardware_components_initial_state": {
                     "unconfigured": [robot1_hw_name, robot2_hw_name]
                 },
+                "hardware_synchronization.expect_blocking_read_write": True,
+                "hardware_synchronization.minimum_cycle_time": 0.001,
             },
         ],
         prefix=prefix_cmd,
@@ -293,6 +294,7 @@ def launch_setup(context, *args, **kwargs):
             {
                 "robot_models": [robot1_hw_name, robot2_hw_name],
                 "use_gpio": use_gpio,
+                "driver_version": driver_version,
             },
         ],
         prefix=prefix_cmd,
@@ -345,6 +347,11 @@ def launch_setup(context, *args, **kwargs):
         )
         controllers["kss_message_handler"] = config_file(
             "kuka_kss_message_handler_config_dual_arm.yaml"
+        )
+
+    if driver_version.perform(context) == "mxa_rsi":
+        controllers["kuka_brake_test_controller"] = config_file(
+            "kuka_brake_test_controller_config_dual_arm.yaml"
         )
 
     controller_spawners = [
