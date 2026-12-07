@@ -188,7 +188,7 @@ ParseResult KRMsgNetParser::parse(std::string_view payload)
   }
   else
   {
-    return ParseError("MessageType is not INFO, STATE, EVENT, QUIT, or UNKNOWN");
+    return ParseError("MessageType is not INFO, STATE, EVENT, QUITT, or UNKNOWN");
   }
 
   const auto & event_text = (*fields)[7];
