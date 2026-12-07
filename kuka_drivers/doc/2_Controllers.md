@@ -96,7 +96,8 @@ ros2 service call /kuka_brake_test_controller/brake_test kuka_driver_interfaces/
 
 Each request triggers one brake test for the specified `robot_prefix`. The prefix must match
 an entry in the `robot_prefixes` parameter. The response contains the brake-test `state`, robot
-`error_code`, and result `message`. A request requires an active controller, no emergency stop,
+`error_code`, and result `message`. Rejected or timed-out requests return `IDLE` (`0`) so they
+cannot be mistaken for a previous terminal result. A request requires an active controller, no emergency stop,
 `EXT` operation mode, and no brake test already in progress. Terminal states are `SUCCEEDED` (`4`), `WARNING`
 (`5`), `FAILED` (`6`), `ABORTED` (`7`), and `ERROR` (`8`).
 
