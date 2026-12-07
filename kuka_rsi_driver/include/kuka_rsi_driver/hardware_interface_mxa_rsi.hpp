@@ -16,6 +16,7 @@
 #define KUKA_RSI_DRIVER__HARDWARE_INTERFACE_MXA_RSI_HPP_
 
 #include <atomic>
+#include <chrono>
 #include <memory>
 #include <string>
 #include <vector>
@@ -48,6 +49,8 @@ public:
   {
   }
 
+  KUKA_RSI_DRIVER_PUBLIC ~KukaMxaRsiHardwareInterface() override;
+
   KUKA_RSI_DRIVER_PUBLIC
   CallbackReturn on_init(
     const hardware_interface::HardwareComponentInterfaceParams & params) override;
@@ -69,12 +72,25 @@ public:
   CallbackReturn on_deactivate(const rclcpp_lifecycle::State &) override;
 
   KUKA_RSI_DRIVER_PUBLIC
+  CallbackReturn on_error(const rclcpp_lifecycle::State &) override;
+
+  KUKA_RSI_DRIVER_PUBLIC
   return_type read(const rclcpp::Time &, const rclcpp::Duration &) override;
 
+  KUKA_RSI_DRIVER_PUBLIC
+  return_type write(const rclcpp::Time &, const rclcpp::Duration &) override;
+
   KUKA_RSI_DRIVER_PUBLIC void mxa_init(const InitializationData &);
+  KUKA_RSI_DRIVER_PUBLIC void mxa_disconnected();
+  KUKA_RSI_DRIVER_PUBLIC void set_server_event(kuka_drivers_core::HardwareEvent) override;
 
 private:
-  KUKA_RSI_DRIVER_LOCAL void Read(const int64_t request_timeout) override;
+  KUKA_RSI_DRIVER_LOCAL kuka::external::control::Status PrepareRsiStart(
+    std::chrono::steady_clock::time_point deadline) override;
+  KUKA_RSI_DRIVER_LOCAL const char * CheckActivationStatus(bool ready_to_reply) override;
+  KUKA_RSI_DRIVER_LOCAL void Read(const int64_t) override;
+  KUKA_RSI_DRIVER_LOCAL void RequestMotionStop();
+  KUKA_RSI_DRIVER_LOCAL void CheckMotionStatus();
 
   KUKA_RSI_DRIVER_LOCAL void CreateRobotInstance(
     const kuka::external::control::kss::Configuration &) override;
@@ -83,8 +99,13 @@ private:
   std::mutex init_mtx_;
   std::condition_variable init_cv_;
 
-  bool verify_robot_model_;
-  std::atomic<bool> stop_requested_{false};
+  bool verify_robot_model_ = false;
+  std::atomic<bool> motion_fault_{false};
+  std::atomic<bool> link_lost_{false};
+  bool stop_pending_ = false;
+  std::chrono::milliseconds configure_timeout_{1000};
+  std::chrono::milliseconds activate_timeout_{5000};
+  std::chrono::milliseconds read_timeout_{12};
 
   bool previous_brake_test_request_ = false;
 };

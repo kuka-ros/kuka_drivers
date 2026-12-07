@@ -76,6 +76,8 @@ public:
     hw_interface_->mxa_init(init_data);
   }
 
+  void OnDisconnected() override { hw_interface_->mxa_disconnected(); }
+
 private:
   const rclcpp::Logger logger_;
   KukaMxaRsiHardwareInterface * hw_interface_;
@@ -104,26 +106,27 @@ private:
 class StatusUpdateHandler : public kuka::external::control::kss::IStatusUpdateHandler
 {
 public:
-  StatusUpdateHandler(KukaRSIHardwareInterfaceBase * hw_interface, StatusManager * status_manager)
-  : hw_interface_{hw_interface}, status_manager_{status_manager}, first_update_{true}
+  StatusUpdateHandler(KukaRSIHardwareInterfaceBase * command_target, StatusManager * status_manager)
+  : command_target_{command_target}, status_manager_{status_manager}
   {
   }
 
+  void OnTelegramReceived() override { status_manager_->NoteTelegram(); }
+
   void OnStatusUpdateReceived(const kuka::external::control::kss::StatusUpdate & update) override
   {
-    if (first_update_)
+    if (command_target_ != nullptr)
     {
-      hw_interface_->initialize_command_interfaces(
+      command_target_->initialize_command_interfaces(
         static_cast<kuka_drivers_core::ControlMode>(update.control_mode_), update.cycle_time_);
-      first_update_ = false;
+      command_target_ = nullptr;
     }
     status_manager_->SetStatusInterfaces(update);
   }
 
 private:
-  KukaRSIHardwareInterfaceBase * hw_interface_;
+  KukaRSIHardwareInterfaceBase * command_target_;
   StatusManager * status_manager_;
-  bool first_update_;
 };
 
 }  // namespace kuka_rsi_driver

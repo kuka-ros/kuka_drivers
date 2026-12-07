@@ -15,6 +15,7 @@
 #ifndef KUKA_RSI_DRIVER__HARDWARE_INTERFACE_RSI_BASE_HPP_
 #define KUKA_RSI_DRIVER__HARDWARE_INTERFACE_RSI_BASE_HPP_
 
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -71,7 +72,7 @@ public:
   KUKA_RSI_DRIVER_PUBLIC
   return_type write(const rclcpp::Time &, const rclcpp::Duration &) override;
 
-  KUKA_RSI_DRIVER_PUBLIC void set_server_event(kuka_drivers_core::HardwareEvent);
+  KUKA_RSI_DRIVER_PUBLIC virtual void set_server_event(kuka_drivers_core::HardwareEvent);
   KUKA_RSI_DRIVER_PUBLIC void initialize_command_interfaces(
     kuka_drivers_core::ControlMode control_mode, RsiCycleTime cycle_time);
 
@@ -79,11 +80,15 @@ protected:
   KUKA_RSI_DRIVER_LOCAL bool SetupRobot(
     kuka::external::control::kss::Configuration & config,
     std::unique_ptr<kuka::external::control::EventHandler> event_handler,
-    std::unique_ptr<kuka::external::control::kss::IEventHandlerExtension> extension);
+    std::unique_ptr<kuka::external::control::kss::IEventHandlerExtension> extension,
+    std::unique_ptr<kuka::external::control::kss::IStatusUpdateHandler> status_handler = nullptr);
 
   virtual KUKA_RSI_DRIVER_LOCAL void Read(const int64_t request_timeout);
 
   KUKA_RSI_DRIVER_LOCAL void Write();
+  KUKA_RSI_DRIVER_LOCAL bool WriteCycle();
+  KUKA_RSI_DRIVER_LOCAL bool SendMotionCommands();
+  KUKA_RSI_DRIVER_LOCAL bool ReadInitialMotionState(int64_t request_timeout);
 
   KUKA_RSI_DRIVER_LOCAL void ResetDiagnostics();
 
@@ -151,7 +156,11 @@ protected:
   };
 
   // Methods common for EKI and MXA version
-  CallbackReturn extended_activation(const rclcpp_lifecycle::State &);
+  KUKA_RSI_DRIVER_LOCAL CallbackReturn ActivateRsi(
+    std::optional<std::chrono::steady_clock::time_point> deadline = std::nullopt);
+  virtual KUKA_RSI_DRIVER_LOCAL kuka::external::control::Status PrepareRsiStart(
+    std::chrono::steady_clock::time_point deadline);
+  virtual KUKA_RSI_DRIVER_LOCAL const char * CheckActivationStatus(bool ready_to_reply);
   CallbackReturn extended_deactivation(const rclcpp_lifecycle::State &);
   kuka::external::control::Status ChangeCycleTime();
 

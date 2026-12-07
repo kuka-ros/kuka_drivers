@@ -15,6 +15,8 @@
 #ifndef KUKA_RSI_DRIVER__ROBOT_STATUS_MANAGER_HPP_
 #define KUKA_RSI_DRIVER__ROBOT_STATUS_MANAGER_HPP_
 
+#include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <mutex>
 #include <string>
@@ -76,17 +78,19 @@ public:
     }
   }
 
-  bool IsOperationModeExt()
+  bool IsOperationModeExt() const
   {
     return static_cast<uint8_t>(operation_mode_) ==
            static_cast<uint8_t>(kuka::external::control::OperationMode::EXT);
   }
 
-  bool DrivesPowered() { return static_cast<bool>(drives_powered_); }
+  bool DrivesPowered() const { return static_cast<bool>(drives_powered_); }
 
-  bool IsEmergencyStopActive() { return static_cast<bool>(emergency_stop_); }
+  bool IsEmergencyStopActive() const { return static_cast<bool>(emergency_stop_); }
 
-  bool IsMotionPossible() { return static_cast<bool>(motion_possible_); }
+  bool IsGuardStopActive() const { return static_cast<bool>(guard_stop_); }
+
+  bool IsMotionPossible() const { return static_cast<bool>(motion_possible_); }
 
 private:
   double control_mode_ = 0.0;
@@ -130,6 +134,38 @@ public:
   {
     std::lock_guard<std::mutex> lck{status_mtx_};
     status_interfaces_ = update;
+    has_status_ = true;
+    status_cv_.notify_all();
+  }
+
+  void Reset()
+  {
+    std::lock_guard<std::mutex> lck{status_mtx_};
+    status_interfaces_ = StatusInterfaces{};
+    has_status_ = false;
+    telegram_count_ = 0;
+  }
+
+  void NoteTelegram()
+  {
+    std::lock_guard<std::mutex> lock{status_mtx_};
+    ++telegram_count_;
+    status_cv_.notify_all();
+  }
+
+  bool WaitForFreshStatus(std::chrono::steady_clock::time_point deadline)
+  {
+    std::unique_lock<std::mutex> lock{status_mtx_};
+    // The hook precedes parsing. The second telegram confirms the first was processed.
+    const auto target = telegram_count_ + 2;
+    return status_cv_.wait_until(
+      lock, deadline, [this, target] { return has_status_ && telegram_count_ >= target; });
+  }
+
+  StatusInterfaces GetStatus()
+  {
+    std::lock_guard<std::mutex> lck{status_mtx_};
+    return status_interfaces_;
   }
 
   void UpdateStateInterfaces(
@@ -169,6 +205,9 @@ public:
 private:
   StatusInterfaces status_interfaces_;
   std::mutex status_mtx_;
+  std::condition_variable status_cv_;
+  uint64_t telegram_count_ = 0;
+  bool has_status_ = false;
 };
 
 }  // namespace kuka_rsi_driver

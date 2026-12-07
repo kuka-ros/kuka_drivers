@@ -60,6 +60,25 @@ The parameters in the driver configuration file can be changed during runtime us
 - `position_controller_name`: The name of the controller (string) that controls the `position` interface of the robot. It can't be changed in active state.
 - `cycle_time`: The cycle time of RSI communication either 1 (4ms) or 2 (12ms). It can't be changed in active state.
 
+The `mxa_rsi` hardware component can also be used without `robot_manager` or its controllers.
+Configure and activate it through controller manager's `set_hardware_component_state` service, then
+activate the motion controllers separately. If the optional configuration interfaces are not
+written, activation defaults to joint position control and a 4 ms RSI cycle.
+
+For `mxa_rsi`, the `<hardware>` block in the `ros2_control` description accepts these optional
+positive integer timeouts:
+
+- `configure_timeout_ms` (default 1000): deadline for receiving mxAutomation initialization.
+- `activate_timeout_ms` (default 5000): shared deadline for powering the drives, starting RSI and
+  exchanging the first packet. A failed attempt requests RSI cancellation and powers off the drives.
+- `read_timeout_ms` (default 12): maximum wait for an RSI packet while active. Increase it when
+  using a longer RSI cycle.
+
+An RSI or motion fault deactivates the component while keeping mxAutomation status available.
+Once the cause is cleared and cancellation finishes, explicitly activate the component again.
+If the mxAutomation link is lost, the component returns to `UNCONFIGURED` and must be configured
+again before activation.
+
 ### I/O configuration
 
 iiQKA.OS2 supports inputs and outputs for real-time usage through RSI. The I/Os are defined from the robot controller's point of view: an `input` can only have state interfaces in ROS Control, while an `output` can have both state and command interfaces.

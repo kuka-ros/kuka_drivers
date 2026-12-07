@@ -16,6 +16,7 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
+#include <thread>
 #include <vector>
 
 #include "hardware_interface/types/hardware_interface_type_values.hpp"
@@ -205,23 +206,28 @@ return_type KukaRSIHardwareInterfaceBase::read(const rclcpp::Time &, const rclcp
       static_cast<double>(event_state_.last_event));
   }
 
-  // The first packet is received at activation, Read() should not be called before
-  // Add short sleep to avoid RT thread eating CPU
-  if (!runtime_state_.is_active)
+  if (runtime_state_.is_active)
   {
-    return return_type::OK;
+    Read(READ_TIMEOUT_MS);
   }
-
-  Read(READ_TIMEOUT_MS);
   return return_type::OK;
 }
 
 return_type KukaRSIHardwareInterfaceBase::write(const rclcpp::Time &, const rclcpp::Duration &)
 {
+  if (!WriteCycle())
+  {
+    throw std::runtime_error("Error sending reply");
+  }
+  return return_type::OK;
+}
+
+bool KukaRSIHardwareInterfaceBase::WriteCycle()
+{
   // If control is not started or a request is missed, do not send back anything
   if (!runtime_state_.msg_received)
   {
-    return return_type::OK;
+    return true;
   }
 
   const auto interpolation_count_name = interface_prefix_ + hardware_interface::CONFIG_PREFIX +
@@ -257,15 +263,14 @@ return_type KukaRSIHardwareInterfaceBase::write(const rclcpp::Time &, const rclc
     diagnostics_state_.last_interpolation_count_command = current_count;
   }
 
-  Write();
-
-  return return_type::OK;
+  return SendMotionCommands();
 }
 
 bool KukaRSIHardwareInterfaceBase::SetupRobot(
   kuka::external::control::kss::Configuration & config,
   std::unique_ptr<kuka::external::control::EventHandler> event_handler,
-  std::unique_ptr<kuka::external::control::kss::IEventHandlerExtension> extension)
+  std::unique_ptr<kuka::external::control::kss::IEventHandlerExtension> extension,
+  std::unique_ptr<kuka::external::control::kss::IStatusUpdateHandler> status_handler)
 {
   RCLCPP_INFO(logger_, "Setting up robot...");
 
@@ -321,6 +326,15 @@ bool KukaRSIHardwareInterfaceBase::SetupRobot(
     if (status.return_code == kuka::external::control::ReturnCode::ERROR)
     {
       RCLCPP_INFO(logger_, "Creating event handler extension failed: %s", status.message);
+    }
+  }
+  if (status_handler != nullptr)
+  {
+    const auto status = robot_ptr_->RegisterStatusResponseHandler(std::move(status_handler));
+    if (status.return_code != kuka::external::control::ReturnCode::OK)
+    {
+      RCLCPP_ERROR(logger_, "Registering status response handler failed: %s", status.message);
+      return false;
     }
   }
   const auto setup = robot_ptr_->Setup();
@@ -561,78 +575,141 @@ kuka::external::control::kss::GPIOConfiguration KukaRSIHardwareInterfaceBase::Pa
   return gpio_config;
 }
 
-CallbackReturn KukaRSIHardwareInterfaceBase::extended_activation(const rclcpp_lifecycle::State &)
+CallbackReturn KukaRSIHardwareInterfaceBase::ActivateRsi(
+  std::optional<std::chrono::steady_clock::time_point> deadline)
 {
-  ResetDiagnostics();
-
-  // The status arrives on the mxA thread; read() may not have copied it yet.
-  control_state_.status_manager.UpdateStateInterfaces(
-    *this, unlisted_state_interfaces_, interface_prefix_);
-
-  if (control_state_.status_manager.IsEmergencyStopActive())
+  using Clock = std::chrono::steady_clock;
+  using kuka::external::control::ReturnCode;
+  const auto fail = [this](const char * cause)
   {
-    RCLCPP_ERROR(logger_, "Emergency stop is active. Cannot activate hardware interface.");
+    RCLCPP_ERROR(logger_, "Activation failed: %s", cause);
     return CallbackReturn::FAILURE;
-  }
+  };
+  auto & status = control_state_.status_manager;
 
-  if (!control_state_.status_manager.IsKrcInExtMode())
-  {
-    RCLCPP_ERROR(logger_, "KRC not in EXT. Switch to EXT to activate.");
-    return CallbackReturn::FAILURE;
-  }
-
-  if (!control_state_.status_manager.DrivesPowered())
+  // EKI keeps its per-step timeouts and response handling when no deadline is supplied.
+  if (!status.DrivesPowered())
   {
     RCLCPP_INFO(logger_, "Turning on drives");
-    robot_ptr_->TurnOnDrives();
-
-    // Wait for drives to be powered up
-    auto start_time = std::chrono::steady_clock::now();
-    while (!control_state_.status_manager.DrivesPowered())
+    const auto power = robot_ptr_->TurnOnDrives();
+    if (deadline && power.return_code != ReturnCode::OK)
     {
-      if (
-        std::chrono::steady_clock::now() - start_time >
-        KukaRSIHardwareInterfaceBase::DRIVES_POWERED_TIMEOUT)
+      return fail(power.message);
+    }
+    const auto power_deadline = deadline.value_or(Clock::now() + DRIVES_POWERED_TIMEOUT);
+    while (!status.DrivesPowered())
+    {
+      const auto now = Clock::now();
+      if (deadline)
       {
-        RCLCPP_ERROR(logger_, "Timeout waiting for drives to power on. Check robot state.");
-        return CallbackReturn::FAILURE;
+        if (const auto * cause = CheckActivationStatus(false))
+        {
+          return fail(cause);
+        }
+        if (now >= power_deadline)
+        {
+          return fail("timed out waiting for drives to power on");
+        }
+        std::this_thread::sleep_until(std::min(power_deadline, now + std::chrono::milliseconds(10)));
       }
-      control_state_.status_manager.UpdateStateInterfaces(
-        *this, unlisted_state_interfaces_, interface_prefix_);
-      std::this_thread::sleep_for(KukaRSIHardwareInterfaceBase::DRIVES_POWERED_CHECK_INTERVAL);
+      else
+      {
+        if (now > power_deadline)
+        {
+          return fail("Timeout waiting for drives to power on. Check robot state.");
+        }
+        status.UpdateStateInterfaces(*this, unlisted_state_interfaces_, interface_prefix_);
+        std::this_thread::sleep_for(DRIVES_POWERED_CHECK_INTERVAL);
+      }
     }
     RCLCPP_INFO(logger_, "Drives successfully powered on");
   }
 
-  // Set control mode and cycle time before sending Start request
-  ChangeCycleTime();
-
-  const auto hw_control_mode_command = get_command(
-    interface_prefix_ + hardware_interface::CONFIG_PREFIX + "/" + hardware_interface::CONTROL_MODE);
-  const auto control_mode =
-    static_cast<kuka::external::control::ControlMode>(hw_control_mode_command);
-
-  kuka::external::control::Status control_status = robot_ptr_->StartControlling(control_mode);
-  if (control_status.return_code == kuka::external::control::ReturnCode::ERROR)
+  const auto cycle = ChangeCycleTime();
+  if (deadline && cycle.return_code != ReturnCode::OK)
   {
-    RCLCPP_ERROR(logger_, "Starting external control failed: %s", control_status.message);
-    return CallbackReturn::FAILURE;
+    return fail(cycle.message);
+  }
+  const auto mode = static_cast<kuka_drivers_core::ControlMode>(get_command(
+    interface_prefix_ + hardware_interface::CONFIG_PREFIX + "/" + hardware_interface::CONTROL_MODE));
+  if (deadline)
+  {
+    const auto prepare = PrepareRsiStart(*deadline);
+    if (prepare.return_code != ReturnCode::OK)
+    {
+      return fail(prepare.message);
+    }
   }
 
-  control_state_.prev_control_mode =
-    static_cast<kuka_drivers_core::ControlMode>(hw_control_mode_command);
-
-  // We must first receive the initial position of the robot
-  // We set a longer timeout, since the first message might not arrive all that fast
-  Read(5 * READ_TIMEOUT_MS);
-  if (!runtime_state_.msg_received)
+  const auto start =
+    robot_ptr_->StartControlling(static_cast<kuka::external::control::ControlMode>(mode));
+  if (deadline ? (start.return_code != ReturnCode::OK && start.return_code != ReturnCode::WARN)
+               : start.return_code == ReturnCode::ERROR)
   {
+    return fail(start.message);
+  }
+  control_state_.prev_control_mode = mode;
+
+  const auto first_packet_timeout =
+    deadline ? std::chrono::duration_cast<std::chrono::milliseconds>(*deadline - Clock::now()).count()
+             : 5 * READ_TIMEOUT_MS;
+  if (first_packet_timeout <= 0)
+  {
+    return fail("timed out before waiting for the first RSI packet");
+  }
+  if (!ReadInitialMotionState(first_packet_timeout) || (deadline && Clock::now() >= *deadline))
+  {
+    if (deadline)
+    {
+      return fail("timed out waiting for the first RSI packet");
+    }
     RCLCPP_ERROR(
       logger_,
       "Activation failed because no RSI motion state was received. Check client IP/port and the "
       "RSI configuration on the controller.");
     robot_ptr_->CancelRsiProgram();
     return CallbackReturn::FAILURE;
+  }
+
+  if (deadline)
+  {
+    if (const auto * cause = CheckActivationStatus(true))
+    {
+      return fail(cause);
+    }
+    if (Clock::now() >= *deadline || !SendMotionCommands())
+    {
+      return fail("could not send the initial RSI reply before the deadline");
+    }
+  }
+  else
+  {
+    Write();
+  }
+
+  runtime_state_.msg_received = false;
+  runtime_state_.is_active = true;
+  diagnostics_state_.interpolation_count_initialized = false;
+
+  RCLCPP_INFO(logger_, "Received position data from robot controller!");
+
+  return CallbackReturn::SUCCESS;
+}
+
+kuka::external::control::Status KukaRSIHardwareInterfaceBase::PrepareRsiStart(
+  std::chrono::steady_clock::time_point)
+{
+  return {kuka::external::control::ReturnCode::OK};
+}
+
+const char * KukaRSIHardwareInterfaceBase::CheckActivationStatus(bool) { return nullptr; }
+
+bool KukaRSIHardwareInterfaceBase::ReadInitialMotionState(int64_t request_timeout)
+{
+  KukaRSIHardwareInterfaceBase::Read(request_timeout);
+  if (!runtime_state_.msg_received)
+  {
+    return false;
   }
 
   for (const auto & [name, description] : joint_command_interfaces_)
@@ -652,15 +729,7 @@ CallbackReturn KukaRSIHardwareInterfaceBase::extended_activation(const rclcpp_li
     }
   }
   CopyGPIOStatesToCommands();
-  Write();
-
-  runtime_state_.msg_received = false;
-  runtime_state_.is_active = true;
-  diagnostics_state_.interpolation_count_initialized = false;
-
-  RCLCPP_INFO(logger_, "Received position data from robot controller!");
-
-  return CallbackReturn::SUCCESS;
+  return true;
 }
 
 CallbackReturn KukaRSIHardwareInterfaceBase::extended_deactivation(const rclcpp_lifecycle::State &)
@@ -721,6 +790,14 @@ CallbackReturn KukaRSIHardwareInterfaceBase::extended_deactivation(const rclcpp_
 
 void KukaRSIHardwareInterfaceBase::Write()
 {
+  if (!SendMotionCommands())
+  {
+    throw std::runtime_error("Error sending reply");
+  }
+}
+
+bool KukaRSIHardwareInterfaceBase::SendMotionCommands()
+{
   // Write values to hardware interface
   auto & control_signal = robot_ptr_->GetControlSignal();
   control_signal.AddJointPositionValues(
@@ -768,8 +845,9 @@ void KukaRSIHardwareInterfaceBase::Write()
   if (send_reply_status.return_code != kuka::external::control::ReturnCode::OK)
   {
     RCLCPP_ERROR(logger_, "Sending reply failed: %s", send_reply_status.message);
-    throw std::runtime_error("Error sending reply");
+    return false;
   }
+  return true;
 }
 
 void KukaRSIHardwareInterfaceBase::ResetDiagnostics()

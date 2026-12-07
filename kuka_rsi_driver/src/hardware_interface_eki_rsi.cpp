@@ -147,9 +147,22 @@ CallbackReturn KukaEkiRsiHardwareInterface::on_configure(const rclcpp_lifecycle:
   return CallbackReturn::SUCCESS;
 }
 
-CallbackReturn KukaEkiRsiHardwareInterface::on_activate(const rclcpp_lifecycle::State & state)
+CallbackReturn KukaEkiRsiHardwareInterface::on_activate(const rclcpp_lifecycle::State &)
 {
-  return KukaRSIHardwareInterfaceBase::extended_activation(state);
+  ResetDiagnostics();
+  auto & status = control_state_.status_manager;
+  status.UpdateStateInterfaces(*this, unlisted_state_interfaces_, interface_prefix_);
+  if (status.IsEmergencyStopActive())
+  {
+    RCLCPP_ERROR(logger_, "Emergency stop is active. Cannot activate hardware interface.");
+    return CallbackReturn::FAILURE;
+  }
+  if (!status.IsKrcInExtMode())
+  {
+    RCLCPP_ERROR(logger_, "KRC not in EXT. Switch to EXT to activate.");
+    return CallbackReturn::FAILURE;
+  }
+  return ActivateRsi();
 }
 
 CallbackReturn KukaEkiRsiHardwareInterface::on_deactivate(const rclcpp_lifecycle::State & state)
