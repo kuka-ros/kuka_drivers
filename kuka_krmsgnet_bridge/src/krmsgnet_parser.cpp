@@ -178,7 +178,7 @@ ParseResult KRMsgNetParser::parse(std::string_view payload)
   {
     message_type = KRMsgNetEvent::MESSAGE_TYPE_EVENT;
   }
-  else if (message_type_text == "QUIT")
+  else if (message_type_text == "QUITT")
   {
     message_type = KRMsgNetEvent::MESSAGE_TYPE_QUITT;
   }
