@@ -15,6 +15,7 @@
 #include "kuka_krmsgnet_bridge/kuka_krmsgnet_bridge_node.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -40,7 +41,7 @@ KRMsgNetBridgeNode::KRMsgNetBridgeNode(const rclcpp::NodeOptions & options)
   {
     throw std::invalid_argument("port must be between 1 and 65535");
   }
-  const auto port_u16 = static_cast<unsigned short>(port);
+  const auto port_u16 = static_cast<uint16_t>(port);
   publisher_ = create_publisher<kuka_driver_interfaces::msg::KRMsgNetEvent>(
     "~/events", rclcpp::QoS(rclcpp::KeepLast(100)).reliable().durability_volatile());
   receiver_.emplace(port_u16);

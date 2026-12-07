@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#ifndef KRMSGNET_BRIDGE__KRMSGNET_PARSER_HPP_
-#define KRMSGNET_BRIDGE__KRMSGNET_PARSER_HPP_
+#ifndef KUKA_KRMSGNET_BRIDGE__KRMSGNET_PARSER_HPP_
+#define KUKA_KRMSGNET_BRIDGE__KRMSGNET_PARSER_HPP_
 
 #include <memory>
 #include <string>
@@ -37,4 +37,4 @@ public:
 
 }  // namespace kuka_krmsgnet_bridge
 
-#endif  // KRMSGNET_BRIDGE__KRMSGNET_PARSER_HPP_
+#endif  // KUKA_KRMSGNET_BRIDGE__KRMSGNET_PARSER_HPP_

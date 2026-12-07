@@ -12,10 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#ifndef KRMSGNET_BRIDGE__UDP_RECEIVER_HPP_
-#define KRMSGNET_BRIDGE__UDP_RECEIVER_HPP_
+#ifndef KUKA_KRMSGNET_BRIDGE__UDP_RECEIVER_HPP_
+#define KUKA_KRMSGNET_BRIDGE__UDP_RECEIVER_HPP_
 
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <string_view>
@@ -33,7 +34,7 @@ public:
   using PayloadHandler = std::function<void(const Message &)>;
   using ErrorHandler = std::function<void(const std::string &)>;
 
-  explicit UdpReceiver(unsigned short port);
+  explicit UdpReceiver(uint16_t port);
   ~UdpReceiver();
 
   UdpReceiver(const UdpReceiver &) = delete;
@@ -54,4 +55,4 @@ private:
 
 }  // namespace kuka_krmsgnet_bridge
 
-#endif  // KRMSGNET_BRIDGE__UDP_RECEIVER_HPP_
+#endif  // KUKA_KRMSGNET_BRIDGE__UDP_RECEIVER_HPP_

@@ -15,15 +15,16 @@
 #include "kuka_krmsgnet_bridge/udp_receiver.hpp"
 
 #include <chrono>
+#include <cstdint>
 #include <stdexcept>
 #include <utility>
 
 namespace kuka_krmsgnet_bridge
 {
 
-UdpReceiver::UdpReceiver(unsigned short port)
+UdpReceiver::UdpReceiver(uint16_t port)
 : subscriber_(
-    os::core::udp::communication::SocketAddress(port),
+    os::core::udp::communication::SocketAddress(static_cast<int>(port)),
     os::core::udp::communication::SocketAddress(), false)
 {
   const auto result = subscriber_.Setup();

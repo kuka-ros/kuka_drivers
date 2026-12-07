@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#ifndef KRMSGNET_BRIDGE__KRMSGNET_BRIDGE_NODE_HPP_
-#define KRMSGNET_BRIDGE__KRMSGNET_BRIDGE_NODE_HPP_
+#ifndef KUKA_KRMSGNET_BRIDGE__KUKA_KRMSGNET_BRIDGE_NODE_HPP_
+#define KUKA_KRMSGNET_BRIDGE__KUKA_KRMSGNET_BRIDGE_NODE_HPP_
 
 #include <optional>
 #include <string>
@@ -45,4 +45,4 @@ private:
 
 }  // namespace kuka_krmsgnet_bridge
 
-#endif  // KRMSGNET_BRIDGE__KRMSGNET_BRIDGE_NODE_HPP_
+#endif  // KUKA_KRMSGNET_BRIDGE__KUKA_KRMSGNET_BRIDGE_NODE_HPP_

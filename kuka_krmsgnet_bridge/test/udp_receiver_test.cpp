@@ -18,6 +18,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 #include <chrono>
+#include <cstdint>
 #include <future>
 #include <stdexcept>
 #include <string>
@@ -28,7 +29,7 @@
 namespace
 {
 
-unsigned short find_available_udp_port()
+uint16_t find_available_udp_port()
 {
   sockaddr_in port_probe{};
   port_probe.sin_family = AF_INET;
@@ -55,7 +56,7 @@ unsigned short find_available_udp_port()
   return port;
 }
 
-void send_udp_payload(unsigned short port, std::string_view payload)
+void send_udp_payload(uint16_t port, std::string_view payload)
 {
   const auto socket_fd = ::socket(AF_INET, SOCK_DGRAM, 0);
   ASSERT_GE(socket_fd, 0);
