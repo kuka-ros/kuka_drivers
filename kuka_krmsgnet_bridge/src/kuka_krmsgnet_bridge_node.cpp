@@ -19,6 +19,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "rcl_interfaces/msg/parameter_descriptor.hpp"
 #include "rclcpp_components/register_node_macro.hpp"
 
 namespace kuka_krmsgnet_bridge
@@ -27,9 +28,13 @@ namespace kuka_krmsgnet_bridge
 KRMsgNetBridgeNode::KRMsgNetBridgeNode(const rclcpp::NodeOptions & options)
 : rclcpp::Node("kuka_krmsgnet_bridge", options)
 {
-  const auto port = declare_parameter<int64_t>("port", 65000);
-  message_number_filter_ =
-    declare_parameter<std::vector<int64_t>>("message_number_filter", {414, 5001});
+  rcl_interfaces::msg::ParameterDescriptor port_descriptor;
+  port_descriptor.read_only = true;
+  const auto port = declare_parameter<int64_t>("port", 65000, port_descriptor);
+  rcl_interfaces::msg::ParameterDescriptor filter_descriptor;
+  filter_descriptor.read_only = true;
+  message_number_filter_ = declare_parameter<std::vector<int64_t>>(
+    "message_number_filter", {414, 5001}, filter_descriptor);
 
   if (port < 1 || port > std::numeric_limits<uint16_t>::max())
   {

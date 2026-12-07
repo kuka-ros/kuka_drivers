@@ -8,6 +8,7 @@ endif()
 find_package(ament_cmake REQUIRED)
 find_package(kuka_driver_interfaces REQUIRED)
 find_package(kuka_external_control_sdk_common REQUIRED)
+find_package(rcl_interfaces REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_components REQUIRED)
 
@@ -25,6 +26,7 @@ target_include_directories(${PROJECT_NAME} PUBLIC
 )
 ament_target_dependencies(${PROJECT_NAME}
   kuka_driver_interfaces
+  rcl_interfaces
   rclcpp
   rclcpp_components
 )
@@ -67,7 +69,8 @@ if(BUILD_TESTING)
 endif()
 
 ament_export_dependencies(
-  rclcpp rclcpp_components kuka_driver_interfaces kuka_external_control_sdk_common)
+  rcl_interfaces rclcpp rclcpp_components kuka_driver_interfaces
+  kuka_external_control_sdk_common)
 ament_export_include_directories(include/${PROJECT_NAME})
 ament_export_libraries(${PROJECT_NAME})
 ament_export_targets(export_${PROJECT_NAME})
