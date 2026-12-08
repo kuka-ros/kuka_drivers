@@ -6,6 +6,7 @@
   <description>Simple package for simulating the KUKA RSI interface</description>
   <maintainer email="tamas.pepo@kuka.com">Tamas Pepo</maintainer>
   <maintainer email="aron.svastits@kuka.com">Aron Svastits</maintainer>
+  <maintainer email="balint.rozgonyi@kuka.com">Balint Rozgonyi</maintainer>
   <license>Apache-2.0</license>
 
   <exec_depend>ros2launch</exec_depend>
