@@ -25,7 +25,9 @@ immediately, but has to wait until the controller sends an update, which is
 triggered by the internal clock. The default `ros2_control_node` executable supports this
 blocking read behavior when the
 `hardware_synchronization.expect_blocking_read_write` parameter is set to
-`true`, as it is in the driver's launch files.
+`true`. The single-arm RSI launch enables this parameter only when
+`is_async:=false`. The dual-arm RSI launch runs both hardware interfaces
+asynchronously and leaves the parameter disabled.
 
 Following the ros2_control hardware-interface examples, the RSI hardware interface uses the name-based `get_command`, `set_command`, `get_state`, and `set_state` convenience methods. These methods internally use `wait_until_set=true` for setters and `wait_until_get=true` for getters. Access can therefore block while waiting for an interface lock.
 
