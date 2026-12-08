@@ -17,8 +17,7 @@
 namespace kuka_rsi_driver
 {
 
-bool InterpolationCountTracker::process_counts(
-  uint32_t start_count, uint32_t end_count)
+bool InterpolationCountTracker::process_counts(uint32_t start_count, uint32_t end_count)
 {
   // Unsigned subtraction preserves the relationship across uint32_t wraparound.
   const uint32_t difference = start_count - end_count;

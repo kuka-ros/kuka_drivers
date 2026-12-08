@@ -35,7 +35,7 @@ The `kuka_controllers/UpdateStartController` plugin increments the
 update cycle. It uses no state interfaces or topics.
 
 Load it before all command-producing controllers and load `kuka_event_broadcaster` last.
-Configure identical `robot_prefixes` on both controllers. 
+Configure identical `robot_prefixes` on both controllers.
 See the [timing overview](./0_Overview.md#interpolation-count---internal-interface)
 for the required `ros2_control` ordering fix and the retry behavior.
 
