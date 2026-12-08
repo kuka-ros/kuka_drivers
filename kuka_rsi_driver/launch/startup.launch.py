@@ -311,7 +311,9 @@ def launch_setup(context, *args, **kwargs):
                 "hardware_components_initial_state": {
                     "unconfigured": [tf_prefix + effective_robot_model]
                 },
-                "hardware_synchronization.expect_blocking_read_write": True,
+                "hardware_synchronization.expect_blocking_read_write": (
+                    is_async.perform(context) == "false"
+                ),
                 "hardware_synchronization.minimum_cycle_time": 0.001,
             },
         ],
