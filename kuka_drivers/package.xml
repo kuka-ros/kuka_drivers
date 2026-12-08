@@ -14,6 +14,7 @@
 
   <exec_depend>kuka_driver_interfaces</exec_depend>
   <exec_depend>kuka_drivers_core</exec_depend>
+  <exec_depend>kuka_krmsgnet_bridge</exec_depend>
   <exec_depend>kuka_rsi_driver</exec_depend>
   <exec_depend>kuka_rsi_simulator</exec_depend>
   <!-- Controllers metapackage -->

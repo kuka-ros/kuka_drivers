@@ -97,6 +97,7 @@ Documentation of this project is available in the package's [`doc`](kuka_drivers
 
 - [Project overview](kuka_drivers/doc/0_Overview.md)
 - [iiQKA.OS2 driver (RSI)](kuka_drivers/doc/1_RSI.md)
+- [KRMsgNet event bridge](kuka_krmsgnet_bridge/README.md)
 - [KUKA-specific controllers](kuka_drivers/doc/2_Controllers.md)
 - [Real-time patch setup](kuka_drivers/doc/3_Realtime.md)
 

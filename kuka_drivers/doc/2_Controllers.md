@@ -82,6 +82,33 @@ __Optional Parameters__:
   - Empty string entry (`''`) maps to the unprefixed `runtime_config/control_mode` interface.
   - Non-empty entries map to prefixed interfaces (`<robot_prefix>_runtime_config/control_mode`).
 
+### 3.2. `kuka_brake_test_controller`
+
+The `kuka_brake_test_controller` requests and monitors a robot brake test. It exposes the
+`kuka_driver_interfaces::srv::BrakeTest` service to trigger the operation and is available
+only with the MXA + RSI driver (`mxa_rsi`).
+
+Call `~/brake_test` while the controller is active:
+
+```shell
+ros2 service call /kuka_brake_test_controller/brake_test kuka_driver_interfaces/srv/BrakeTest "{robot_prefix: ''}"
+```
+
+Each request triggers one brake test for the specified `robot_prefix`. The prefix must match
+an entry in the `robot_prefixes` parameter. The response contains the brake-test `state`, robot
+`error_code`, and result `message`. Rejected or timed-out requests return `IDLE` (`0`) so they
+cannot be mistaken for a previous terminal result. A request requires an active controller, no emergency stop,
+`EXT` operation mode, and no brake test already in progress. Terminal states are `SUCCEEDED` (`4`), `WARNING`
+(`5`), `FAILED` (`6`), `ABORTED` (`7`), and `ERROR` (`8`).
+
+__Required Parameters__: None
+
+__Optional Parameters__:
+
+- `robot_prefixes` (`string[]`, default `['']`):
+  Prefixes of the configured robots; use an empty entry for an unprefixed robot.
+- `timeout` (`double`, default `5.0`): Positive timeout in seconds for the complete brake-test
+  operation.
 
 ## 4. Hybrid Controllers
 
