@@ -1,0 +1,11 @@
+kuka_brake_test_controller:
+  robot_prefixes:
+    type: string_array
+    default_value: [""]
+    description: Prefixes of the robot interfaces; use an empty string for an unprefixed robot.
+  timeout:
+    type: double
+    default_value: 5.0
+    description: Maximum time in seconds to wait for reset, acknowledgement, and completion.
+    validation:
+      gt<>: 0.0

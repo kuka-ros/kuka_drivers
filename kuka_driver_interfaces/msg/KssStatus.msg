@@ -25,3 +25,5 @@ bool in_motion
 bool motion_possible
 uint8 operation_mode
 bool robot_stopped
+bool brake_test_due
+bool brake_test_warning

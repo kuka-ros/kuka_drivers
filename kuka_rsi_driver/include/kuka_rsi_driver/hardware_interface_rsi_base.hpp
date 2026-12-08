@@ -54,10 +54,12 @@ public:
   CallbackReturn on_init(const hardware_interface::HardwareInfo & info) override;
 
   KUKA_RSI_DRIVER_PUBLIC
-  std::vector<hardware_interface::StateInterface> export_state_interfaces() override;
+  std::vector<hardware_interface::InterfaceDescription>
+  export_unlisted_state_interface_descriptions() override;
 
   KUKA_RSI_DRIVER_PUBLIC
-  std::vector<hardware_interface::CommandInterface> export_command_interfaces() override;
+  std::vector<hardware_interface::InterfaceDescription>
+  export_unlisted_command_interface_descriptions() override;
 
   KUKA_RSI_DRIVER_PUBLIC CallbackReturn on_cleanup(const rclcpp_lifecycle::State &) override;
 
@@ -107,18 +109,6 @@ protected:
     std::string reason = "";
   };
 
-  struct InterfaceData
-  {
-    std::vector<double> position_states;
-    std::vector<double> velocity_states;
-    std::vector<double> torque_states;
-    std::vector<double> gpio_states;
-    std::vector<double> position_commands;
-    std::vector<double> velocity_commands;
-    std::vector<double> torque_commands;
-    std::vector<double> gpio_commands;
-  };
-
   struct OptionalInterfaceFlags
   {
     bool has_velocity_state_interface = false;
@@ -129,8 +119,6 @@ protected:
 
   struct EventState
   {
-    double server_state =
-      static_cast<double>(kuka_drivers_core::HardwareEvent::HARDWARE_EVENT_UNSPECIFIED);
     kuka_drivers_core::HardwareEvent last_event =
       kuka_drivers_core::HardwareEvent::HARDWARE_EVENT_UNSPECIFIED;
     std::mutex event_mutex;
@@ -138,7 +126,6 @@ protected:
 
   struct RuntimeState
   {
-    std::vector<int> gpio_states_to_commands_map;
     bool is_active = false;
     bool msg_received = false;
   };
@@ -153,8 +140,11 @@ protected:
   struct ControlState
   {
     StatusManager status_manager;
+<<<<<<< HEAD
     double hw_control_mode_command = 0.0;
     double cycle_time_command = 0.0;
+=======
+>>>>>>> 5328d25 (BrakeTest, KRMsgNet, other improvements (#16))
     kuka_drivers_core::ControlMode prev_control_mode =
       kuka_drivers_core::ControlMode::CONTROL_MODE_UNSPECIFIED;
     RsiCycleTime prev_cycle_time = RsiCycleTime::RSI_4MS;
@@ -169,7 +159,6 @@ protected:
 
   std::unique_ptr<kuka::external::control::kss::rsi::Robot> robot_ptr_;
 
-  InterfaceData interface_data_;
   OptionalInterfaceFlags optional_interface_flags_;
   EventState event_state_;
   RuntimeState runtime_state_;

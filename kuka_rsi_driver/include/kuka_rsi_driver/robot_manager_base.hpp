@@ -104,7 +104,12 @@ protected:
     change_controller_state_client_;
   rclcpp::CallbackGroup::SharedPtr cbg_;
   rclcpp::Client<rcl_interfaces::srv::SetParameters>::SharedPtr set_param_client_;
+<<<<<<< HEAD
   std::string robot_model_;
+=======
+  std::vector<std::string> robot_models_;
+  std::string driver_version_{"eki_rsi"};
+>>>>>>> 5328d25 (BrakeTest, KRMsgNet, other improvements (#16))
   bool use_gpio_ = false;
   std::string position_controller_name_;
 
@@ -113,9 +118,6 @@ protected:
     kuka_drivers_core::ControlMode::CONTROL_MODE_UNSPECIFIED;
 
   std::atomic<bool> terminate_{false};
-
-  std::shared_ptr<rclcpp_lifecycle::LifecyclePublisher<std_msgs::msg::Bool>> is_configured_pub_;
-  std_msgs::msg::Bool is_configured_msg_;
 
   rclcpp::CallbackGroup::SharedPtr event_callback_group_;
   rclcpp::Subscription<std_msgs::msg::UInt8>::SharedPtr event_subscriber_;

@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <algorithm>
+
 #include "communication_helpers/ros2_control_tools.hpp"
 #include "communication_helpers/service_tools.hpp"
 
@@ -41,6 +43,14 @@ CallbackReturn RobotManagerNodeEkiRsi::on_configure(const rclcpp_lifecycle::Stat
   message.data = static_cast<int>(control_mode_);
   control_mode_pub_->publish(message);
 
+  if (
+    driver_version_ == "mxa_rsi" &&
+    std::find(
+      configuration_controllers_.begin(), configuration_controllers_.end(),
+      kuka_drivers_core::BRAKE_TEST_CONTROLLER) == configuration_controllers_.end())
+  {
+    configuration_controllers_.push_back(kuka_drivers_core::BRAKE_TEST_CONTROLLER);
+  }
   return RobotManagerBase::configure_driver(configuration_controllers_);
 }
 

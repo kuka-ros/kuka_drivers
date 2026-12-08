@@ -313,6 +313,7 @@ Both launch files support the following arguments:
 - `non_rt_cores`: Comma-separated CPU core indices for taskset pinning of non-RT threads (e.g. '2,3,4'). Leave empty to disable pinning. (defaults to empty string)
 - `lock_memory`: Whether to lock memory of the control loop with mlockall to avoid paging (defaults to true)
 - `enable_rsi_monitoring`: If set to `true`, starts an additional non-invasive UDP port monitor node that passively monitors RSI communication and reports communication statistics when the driver is stopped (defaults to `false`).
+- `enable_krmsgnet_bridge`: If set to `true`, starts the [KRMsgNet event bridge](../../kuka_krmsgnet_bridge/README.md) alongside the driver (defaults to `false`). The bridge uses its default configuration and the driver's namespace. It is supported only with `driver_version:=mxa_rsi` when the KRMsgNet option is enabled on the controller.
 
 The `startup_with_rviz.launch.py` additionally contains one argument:
 

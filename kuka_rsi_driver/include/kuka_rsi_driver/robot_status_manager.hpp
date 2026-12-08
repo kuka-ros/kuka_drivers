@@ -15,16 +15,15 @@
 #ifndef KUKA_RSI_DRIVER__ROBOT_STATUS_MANAGER_HPP_
 #define KUKA_RSI_DRIVER__ROBOT_STATUS_MANAGER_HPP_
 
-#include <atomic>
-#include <memory>
+#include <cstdint>
 #include <mutex>
-#include <stdexcept>
 #include <string>
-#include <thread>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
-#include "rclcpp/rclcpp.hpp"
+#include "hardware_interface/hardware_component_interface.hpp"
+#include "kuka_drivers_core/hardware_interface_types.hpp"
 
 #include "kuka/external-control-sdk/kss/status_update.h"
 
@@ -45,25 +44,43 @@ public:
     motion_possible_ = static_cast<double>(update.motion_possible_);
     operation_mode_ = static_cast<double>(update.operation_mode_);
     robot_stopped_ = static_cast<double>(update.robot_stopped_);
+    brake_test_due_ = static_cast<double>(update.brake_test_requested_);
+    brake_test_warning_ = static_cast<double>(update.brake_test_warning_);
     return *this;
   }
 
+<<<<<<< HEAD
   void RegisterStateInterfaces(std::vector<hardware_interface::StateInterface> & state_interfaces)
+=======
+  void RegisterStateInterfaces(
+    std::vector<hardware_interface::InterfaceDescription> & state_interfaces,
+    const std::string & interface_prefix)
+>>>>>>> 5328d25 (BrakeTest, KRMsgNet, other improvements (#16))
   {
-    const std::vector<std::pair<std::string, double *>> interface_data = {
-      {hardware_interface::CONTROL_MODE, &control_mode_},
-      {hardware_interface::CYCLE_TIME, &cycle_time_},
-      {hardware_interface::DRIVES_POWERED, &drives_powered_},
-      {hardware_interface::EMERGENCY_STOP, &emergency_stop_},
-      {hardware_interface::GUARD_STOP, &guard_stop_},
-      {hardware_interface::IN_MOTION, &in_motion_},
-      {hardware_interface::MOTION_POSSIBLE, &motion_possible_},
-      {hardware_interface::OPERATION_MODE, &operation_mode_},
-      {hardware_interface::ROBOT_STOPPED, &robot_stopped_}};
-
-    for (const auto & [name, value_ptr] : interface_data)
+    for (const auto & [name, member] : interface_data_)
     {
+<<<<<<< HEAD
       state_interfaces.emplace_back(hardware_interface::STATE_PREFIX, name, value_ptr);
+=======
+      hardware_interface::InterfaceInfo info;
+      info.name = name;
+      info.data_type = "double";
+      info.initial_value = std::to_string(this->*member);
+      state_interfaces.emplace_back(interface_prefix + hardware_interface::STATE_PREFIX, info);
+    }
+  }
+
+  void UpdateStateInterfaces(
+    hardware_interface::HardwareComponentInterface & hardware,
+    const std::unordered_map<std::string, hardware_interface::InterfaceDescription> &
+      state_interfaces,
+    const std::string & interface_prefix)
+  {
+    const auto prefix = interface_prefix + hardware_interface::STATE_PREFIX + "/";
+    for (const auto & [name, member] : interface_data_)
+    {
+      hardware.set_state(state_interfaces.at(prefix + name).get_name(), this->*member);
+>>>>>>> 5328d25 (BrakeTest, KRMsgNet, other improvements (#16))
     }
   }
 
@@ -89,26 +106,54 @@ private:
   double motion_possible_ = 0.0;
   double operation_mode_ = 0.0;
   double robot_stopped_ = 0.0;
+  double brake_test_due_ = 0.0;
+  double brake_test_warning_ = 0.0;
+
+  inline static constexpr std::pair<const char *, double StatusInterfaces::*> interface_data_[] = {
+    {hardware_interface::CONTROL_MODE, &StatusInterfaces::control_mode_},
+    {hardware_interface::CYCLE_TIME, &StatusInterfaces::cycle_time_},
+    {hardware_interface::DRIVES_POWERED, &StatusInterfaces::drives_powered_},
+    {hardware_interface::EMERGENCY_STOP, &StatusInterfaces::emergency_stop_},
+    {hardware_interface::GUARD_STOP, &StatusInterfaces::guard_stop_},
+    {hardware_interface::IN_MOTION, &StatusInterfaces::in_motion_},
+    {hardware_interface::MOTION_POSSIBLE, &StatusInterfaces::motion_possible_},
+    {hardware_interface::OPERATION_MODE, &StatusInterfaces::operation_mode_},
+    {hardware_interface::ROBOT_STOPPED, &StatusInterfaces::robot_stopped_},
+    {hardware_interface::BRAKE_TEST_DUE, &StatusInterfaces::brake_test_due_},
+    {hardware_interface::BRAKE_TEST_WARNING, &StatusInterfaces::brake_test_warning_}};
 };
 
 class StatusManager
 {
 public:
+<<<<<<< HEAD
   void RegisterStateInterfaces(std::vector<hardware_interface::StateInterface> & state_interfaces)
   {
     status_interfaces_.RegisterStateInterfaces(state_interfaces);
+=======
+  void RegisterStateInterfaces(
+    std::vector<hardware_interface::InterfaceDescription> & state_interfaces,
+    const std::string & interface_prefix)
+  {
+    std::lock_guard<std::mutex> lck{status_mtx_};
+    status_interfaces_.RegisterStateInterfaces(state_interfaces, interface_prefix);
+>>>>>>> 5328d25 (BrakeTest, KRMsgNet, other improvements (#16))
   }
 
   void SetStatusInterfaces(const kuka::external::control::kss::StatusUpdate & update)
   {
     std::lock_guard<std::mutex> lck{status_mtx_};
-    actual_status_interfaces_ = update;
+    status_interfaces_ = update;
   }
 
-  void UpdateStateInterfaces()
+  void UpdateStateInterfaces(
+    hardware_interface::HardwareComponentInterface & hardware,
+    const std::unordered_map<std::string, hardware_interface::InterfaceDescription> &
+      state_interfaces,
+    const std::string & interface_prefix)
   {
     std::lock_guard<std::mutex> lck{status_mtx_};
-    status_interfaces_ = actual_status_interfaces_;
+    status_interfaces_.UpdateStateInterfaces(hardware, state_interfaces, interface_prefix);
   }
 
   bool IsKrcInExtMode()
@@ -136,8 +181,7 @@ public:
   }
 
 private:
-  StatusInterfaces status_interfaces_;         // Used as ROS 2 state interface
-  StatusInterfaces actual_status_interfaces_;  // Stores actual state
+  StatusInterfaces status_interfaces_;
   std::mutex status_mtx_;
 };
 

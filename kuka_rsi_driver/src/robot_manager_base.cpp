@@ -39,11 +39,6 @@ RobotManagerBase::RobotManagerBase() : kuka_drivers_core::ROS2BaseLCNode("robot_
   change_controller_state_client_ = this->create_client<SwitchController>(
     "controller_manager/switch_controller", qos.get_rmw_qos_profile(), cbg_);
 
-  auto is_configured_qos = rclcpp::QoS(rclcpp::KeepLast(1));
-  is_configured_qos.best_effort();
-  is_configured_pub_ =
-    this->create_publisher<std_msgs::msg::Bool>("robot_manager/is_configured", is_configured_qos);
-
   // Subscribe to event_broadcaster/hardware_event
   rclcpp::SubscriptionOptions sub_options;
   sub_options.callback_group = event_callback_group_;
@@ -70,6 +65,14 @@ RobotManagerBase::RobotManagerBase() : kuka_drivers_core::ROS2BaseLCNode("robot_
   this->registerStaticParameter<std::string>(
     "robot_model", "kr6_r700_2", kuka_drivers_core::ParameterSetAccessRights{false, false},
     [this](const std::string & robot_model) { return onRobotModelChangeRequest(robot_model); });
+
+  this->registerStaticParameter<std::string>(
+    "driver_version", driver_version_, kuka_drivers_core::ParameterSetAccessRights{false, false},
+    [this](const std::string & driver_version)
+    {
+      driver_version_ = driver_version;
+      return true;
+    });
 
   this->registerStaticParameter<bool>(
     "use_gpio", false, kuka_drivers_core::ParameterSetAccessRights{false, false},
@@ -117,10 +120,6 @@ RobotManagerBase::configure_driver(const std::vector<std::string> & controllers_
     return FAILURE;
   }
 
-  is_configured_pub_->on_activate();
-  is_configured_msg_.data = true;
-  is_configured_pub_->publish(is_configured_msg_);
-
   std_msgs::msg::UInt8 msg;
   msg.data = static_cast<uint8_t>(cycle_time_);
   cycle_time_pub_->publish(msg);
@@ -147,6 +146,7 @@ RobotManagerBase::cleanup_driver(const std::vector<std::string> & controllers_to
     return FAILURE;
   }
 
+<<<<<<< HEAD
   if (is_configured_pub_->is_activated())
   {
     is_configured_msg_.data = false;
@@ -154,6 +154,9 @@ RobotManagerBase::cleanup_driver(const std::vector<std::string> & controllers_to
     is_configured_pub_->on_deactivate();
   }
   return SUCCESS;
+=======
+  return all_cleaned ? SUCCESS : FAILURE;
+>>>>>>> 5328d25 (BrakeTest, KRMsgNet, other improvements (#16))
 }
 
 // TODO(Svastits): rollback in case of failures

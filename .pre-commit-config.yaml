@@ -88,6 +88,7 @@ repos:
         description: Static code analysis of C/C++ files.
         stages: [commit]
         entry: env AMENT_CPPCHECK_ALLOW_SLOW_VERSIONS=TRUE ament_cppcheck
+        args: ["--libraries=googletest"]
         language: system
         files: \.(h\+\+|h|hh|hxx|hpp|cuh|c|cc|cpp|cu|c\+\+|cxx|tpp|txx)$
 
@@ -148,5 +149,5 @@ repos:
     rev: v2.3.0
     hooks:
       - id: codespell
-        args: ['--write-changes']
+        args: ['--write-changes', '--ignore-words-list=QUITT']
         exclude: CHANGELOG\.rst|\.(svg|pyc)$|\.(java)$

@@ -48,21 +48,31 @@ CallbackReturn KukaRSIHardwareInterface::on_activate(const rclcpp_lifecycle::Sta
   ResetDiagnostics();
 
   Read(10 * READ_TIMEOUT_MS);
-
-  std::copy(
-    interface_data_.position_states.cbegin(), interface_data_.position_states.cend(),
-    interface_data_.position_commands.begin());
-
-  if (optional_interface_flags_.has_velocity_command_interface)
+  if (!runtime_state_.msg_received)
   {
-    std::fill(
-      interface_data_.velocity_commands.begin(), interface_data_.velocity_commands.end(), 0.0);
-  }
-  if (optional_interface_flags_.has_torque_command_interface)
-  {
-    std::fill(interface_data_.torque_commands.begin(), interface_data_.torque_commands.end(), 0.0);
+    RCLCPP_ERROR(
+      logger_,
+      "Activation failed because no RSI motion state was received. Check the local client IP/port "
+      "and the RSI configuration on the controller.");
+    return CallbackReturn::FAILURE;
   }
 
+  for (const auto & [name, description] : joint_command_interfaces_)
+  {
+    const auto & interface = description.get_interface_name();
+    if (interface == hardware_interface::HW_IF_POSITION)
+    {
+      set_command(name, get_state(name));
+    }
+    else if (
+      (interface == hardware_interface::HW_IF_VELOCITY &&
+       optional_interface_flags_.has_velocity_command_interface) ||
+      (interface == hardware_interface::HW_IF_EFFORT &&
+       optional_interface_flags_.has_torque_command_interface))
+    {
+      set_command(name, 0.0);
+    }
+  }
   CopyGPIOStatesToCommands();
 
   Write();
