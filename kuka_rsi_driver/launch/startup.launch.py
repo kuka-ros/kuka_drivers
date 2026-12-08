@@ -544,9 +544,7 @@ def generate_launch_description():
             description="Run the robot hardware interface asynchronously",
         )
     )
-    launch_arguments.append(
-        DeclareLaunchArgument("async_thread_priority", default_value="69")
-    )
+    launch_arguments.append(DeclareLaunchArgument("async_thread_priority", default_value="69"))
     launch_arguments.append(DeclareLaunchArgument("async_affinity", default_value="[]"))
     launch_arguments.append(
         DeclareLaunchArgument(

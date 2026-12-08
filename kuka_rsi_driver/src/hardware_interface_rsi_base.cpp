@@ -227,14 +227,12 @@ return_type KukaRSIHardwareInterfaceBase::write(const rclcpp::Time &, const rclc
     return return_type::OK;
   }
 
-  const auto interpolation_count_name =
-    interface_prefix_ + hardware_interface::CONFIG_PREFIX + "/" +
-    hardware_interface::INTERPOLATION_COUNT;
-  const auto interpolation_start_count_name =
-    interface_prefix_ + hardware_interface::CONFIG_PREFIX + "/" +
-    hardware_interface::INTERPOLATION_START_COUNT;
-  const uint32_t start =
-    static_cast<uint32_t>(get_command(interpolation_start_count_name));
+  const auto interpolation_count_name = interface_prefix_ + hardware_interface::CONFIG_PREFIX +
+                                        "/" + hardware_interface::INTERPOLATION_COUNT;
+  const auto interpolation_start_count_name = interface_prefix_ +
+                                              hardware_interface::CONFIG_PREFIX + "/" +
+                                              hardware_interface::INTERPOLATION_START_COUNT;
+  const uint32_t start = static_cast<uint32_t>(get_command(interpolation_start_count_name));
   uint32_t end = static_cast<uint32_t>(get_command(interpolation_count_name));
 
   auto & tracker = diagnostics_state_.interpolation_count_tracker;

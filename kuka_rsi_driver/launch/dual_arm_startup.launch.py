@@ -309,7 +309,9 @@ def launch_setup(context, *args, **kwargs):
 
     # A single spawner preserves the load order between both cycle markers.
     controllers = {
-        "update_start_controller": config_file("kuka_update_start_controller_config_dual_arm.yaml"),
+        "update_start_controller": config_file(
+            "kuka_update_start_controller_config_dual_arm.yaml"
+        ),
         "joint_state_broadcaster": None,
         "joint_trajectory_controller": config_file(
             "joint_trajectory_controller_config_dual_arm.yaml"

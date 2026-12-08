@@ -27,8 +27,7 @@ controller_interface::CallbackReturn UpdateStartController::on_init()
 {
   try
   {
-    auto param_listener =
-      std::make_shared<kuka_update_start_controller::ParamListener>(get_node());
+    auto param_listener = std::make_shared<kuka_update_start_controller::ParamListener>(get_node());
     params_ = param_listener->get_params();
   }
   catch (const std::exception & ex)
@@ -61,8 +60,8 @@ UpdateStartController::command_interface_configuration() const
   return config;
 }
 
-controller_interface::InterfaceConfiguration
-UpdateStartController::state_interface_configuration() const
+controller_interface::InterfaceConfiguration UpdateStartController::state_interface_configuration()
+  const
 {
   return {controller_interface::interface_configuration_type::NONE, {}};
 }
