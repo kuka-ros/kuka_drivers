@@ -227,6 +227,12 @@ return_type KukaRSIHardwareInterfaceBase::write(const rclcpp::Time &, const rclc
     return return_type::OK;
   }
 
+  if (!runtime_state_.is_async_hardware)
+  {
+    Write();
+    return return_type::OK;
+  }
+
   const auto interpolation_count_name = interface_prefix_ + hardware_interface::CONFIG_PREFIX +
                                         "/" + hardware_interface::INTERPOLATION_COUNT;
   const auto interpolation_start_count_name = interface_prefix_ +
