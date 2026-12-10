@@ -107,6 +107,7 @@ protected:
   std::string robot_model_;
   std::string driver_version_{"eki_rsi"};
   bool use_gpio_ = false;
+  bool mxa_impedance_enabled_{false};
   std::string position_controller_name_;
 
   kuka_drivers_core::ControllerHandler controller_handler_;
