@@ -43,7 +43,8 @@ using RsiCycleTime = kuka::external::control::kss::CycleTime;
 namespace kuka_rsi_driver
 {
 
-class KUKA_RSI_DRIVER_PUBLIC KukaRSIHardwareInterfaceBase : public hardware_interface::SystemInterface
+class KUKA_RSI_DRIVER_PUBLIC KukaRSIHardwareInterfaceBase
+: public hardware_interface::SystemInterface
 {
 public:
   RCLCPP_SHARED_PTR_DEFINITIONS(KukaRSIHardwareInterfaceBase)
@@ -89,16 +90,13 @@ protected:
   KUKA_RSI_DRIVER_LOCAL bool CheckJointInterfaces(
     const hardware_interface::ComponentInfo & joint) const;
 
-  virtual bool CheckJointCommandInterfaces(
-    const hardware_interface::ComponentInfo & joint) const;
+  virtual bool CheckJointCommandInterfaces(const hardware_interface::ComponentInfo & joint) const;
 
-  virtual bool CheckJointStateInterfaces(
-    const hardware_interface::ComponentInfo & joint) const;
+  virtual bool CheckJointStateInterfaces(const hardware_interface::ComponentInfo & joint) const;
 
   KUKA_RSI_DRIVER_LOCAL void CopyGPIOStatesToCommands();
 
-  virtual void CreateRobotInstance(
-    const kuka::external::control::kss::Configuration &) = 0;
+  virtual void CreateRobotInstance(const kuka::external::control::kss::Configuration &) = 0;
 
   KUKA_RSI_DRIVER_LOCAL kuka::external::control::kss::GPIOConfiguration ParseGPIOConfig(
     const hardware_interface::InterfaceInfo & info);
