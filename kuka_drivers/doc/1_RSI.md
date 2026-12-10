@@ -2,13 +2,16 @@
 
 This guide provides instructions for setting up and using the RSI-based ROS 2 driver for KUKA robots running **iiQKA.OS2**.
 
-The driver supports three configurations for iiQKA.OS2:
+The KUKA driver supports two configurations for iiQKA.OS2:
 
 - `rsi_only`: Uses only the RSI channel.
-- `eki_rsi`: Uses EKI for non-real-time startup/status handling and RSI for cyclic control.
 - `mxa_rsi`: Uses mxAutomation for non-real-time startup/status handling and RSI for cyclic control.
 
-The integration of EKI and mxA not only helps the initiation of external control but also unlocks additional capabilities via ROS 2 controllers.
+mxAutomation enables starting external control and using additional capabilities via ROS 2 controllers.
+
+EKI + RSI is now community-supported in [Kroshu's drivers](https://github.com/kroshu/kuka_drivers).
+Use `ros2 launch kuka_eki_rsi_driver startup.launch.py` with your existing EKI launch arguments
+except `driver_version:=eki_rsi`, which the Kroshu launch selects automatically.
 
 ## Test setups
 
@@ -40,7 +43,7 @@ Use the SDK setup guide for all iiQKA.OS2 controller-side steps (network, file d
 
 - [External Control Setup for iiQKA.OS2](https://github.com/kuka-ros/kuka_external_control_sdk/blob/master/kuka_external_control_sdk_common/doc/iiqka_os2_setup.md)
 
-Setups for all three versions (`rsi_only`, `eki_rsi`, `mxa_rsi`) are available in this file.
+The SDK guide covers `rsi_only` and `mxa_rsi`. For EKI-specific setup, see the [Kroshu SDK](https://github.com/kroshu/kuka-external-control-sdk).
 
 ## Driver configuration
 
@@ -278,7 +281,7 @@ Upload the generated file to the controller as described in [Update and upload c
 3. Start external control according to your `driver_version`:
   - `rsi_only`: start the RSI program manually on the controller and execute `RSI_MOVECORR()`.
     - in T1, a warning (*!!! Attention - Sensor correction goes active !!!*) should be visible after reaching `RSI_MOVECORR()`, which should be confirmed to start this step
-  - `eki_rsi` or `mxa_rsi`: RSI program is automatically selected and started
+  - `mxa_rsi`: RSI program is automatically selected and started
 
 
 On successful activation the brakes of the robot will be released and external control is started. To test moving the robot, the `rqt_joint_trajectory_controller` is not recommended, use the launch file in the `moveit_example` package instead (found in examples repo, usage is described in the [Additional packages](./0_Overview.md#moveit-integration) section of the project overview).
@@ -300,12 +303,12 @@ Both launch files support the following arguments:
 - `roundtrip_time`: The roundtrip time (in microseconds) to be enforced by the [KUKA mock hardware interface](https://github.com/kuka-ros/kuka_robot_descriptions?tab=readme-ov-file#custom-mock-hardware) (defaults to 4000 us, only used if `mode` is set to 'mock')
 - `controller_config_dir`: the directory that contains all controller configuration files (defaults to `kuka_rsi_driver/config`). The driver expects the following file names in this directory:
   - `ros2_controller_config_rsi_only.yaml` (used when `driver_version:=rsi_only`)
-  - `ros2_controller_config_extended.yaml` (used when `driver_version:=eki_rsi` or `driver_version:=mxa_rsi`)
+  - `ros2_controller_config_extended.yaml` (used when `driver_version:=mxa_rsi`)
   - `joint_trajectory_controller_config.yaml` (or `joint_trajectory_controller_config_6_axis_kl.yaml` if `use_external_axis` is set to true)
   - `kuka_event_broadcaster_config.yaml`
   - `gpio_controller_config.yaml` (used only if a GPIO config path is supplied)
-  - `kuka_control_mode_handler_config.yaml` (used only if `driver_version:=eki_rsi` or `mxa_rsi`)
-  - `kuka_kss_message_handler_config.yaml` (used only if `driver_version:=eki_rsi` or `mxa_rsi`)
+  - `kuka_control_mode_handler_config.yaml` (used only if `driver_version:=mxa_rsi`)
+  - `kuka_kss_message_handler_config.yaml` (used only if `driver_version:=mxa_rsi`)
   - `joint_impedance_controller_config.yaml` (used for `mxa_rsi` on an LBR iisy without external axes). If a custom directory has no readable copy, the driver uses the packaged file for unprefixed joints. For prefixed joints, provide a file with matching joint names. If neither a readable custom file nor a compatible packaged file is available, startup continues with joint impedance disabled.
 - `use_external_axis`: if set to `true`, enables KL (linear track) composition using the `kuka_resources/urdf/robot_with_external_axis_template.urdf.xacro` template (defaults to `false`)
 - `kl_model`: the KL model to use when `use_external_axis` is enabled (default: `kl100_2`)
@@ -315,8 +318,8 @@ Both launch files support the following arguments:
 - `kl_ros2_control_joints_macro`: name of the `ros2_control` joints macro within `kl_ros2_control_macro_file` (default: `kuka_kl_ros2_control_joints`). Override together with `kl_ros2_control_macro_file` for third-party rail packages.
 - `kl_srdf_macro_file`: path to the SRDF xacro macro file for the KL unit (default: `kl_macro.xacro`). Override for third-party rail packages that provide their own SRDF macro.
 - `kl_srdf_adjacent_links_macro`: name of the adjacent links macro within `kl_srdf_macro_file`, used to suppress collision checking between the rail and robot links (default: `kl_srdf_adjacent_links`). Override together with `kl_srdf_macro_file` for third-party rail packages.
-- `driver_version`: configures which driver to use. Possible values are `rsi_only`, `eki_rsi` and `mxa_rsi` (defaults to `rsi_only`)
-- `verify_robot_model`: If set to `true` and `driver_version` is set to `eki_rsi` or `mxa_rsi`, the driver will verify that the robot model specified in the launch arguments matches the configuration reported by the controller. If set to `false`, the reported configuration won't be checked (defaults to `true`).
+- `driver_version`: selects `rsi_only` (default) or `mxa_rsi`.
+- `verify_robot_model`: With `mxa_rsi`, verifies that the robot model specified in the launch arguments matches the configuration reported by the controller. Defaults to `true`.
 - `rsi_xml_config_file`: Absolute path to an RSI XML config YAML file. When set, configures the XML element and attribute names used in RSI messages to match the provided file. Leave empty to use the SDK defaults (defaults to empty string). See [RSI XML message configuration](#rsi-xml-message-configuration) for details.
 - `rt_core`: CPU core index for taskset pinning of the realtime control thread. (default: -1 = do not pin)
 - `rt_prio`: The realtime priority of the thread that runs the control loop [0-99] (default: 70)

@@ -26,13 +26,33 @@
 
 #include "kuka_drivers_core/hardware_interface_types.hpp"
 #include "kuka_drivers_core/joint_interface_validator.hpp"
-#include "kuka_rsi_driver/event_observers.hpp"
 #include "kuka_rsi_driver/hardware_interface_mxa_rsi.hpp"
+#include "kuka_rsi_driver/rsi_event_observers.hpp"
 
 namespace kuka_rsi_driver
 {
 namespace
 {
+
+class MxaEventHandlerExtension : public kuka::external::control::kss::IEventHandlerExtension
+{
+public:
+  explicit MxaEventHandlerExtension(KukaMxaRsiHardwareInterface * hw_interface)
+  : logger_(rclcpp::get_logger("KukaMxaRsiHardwareInterface")), hw_interface_(hw_interface)
+  {
+  }
+
+  void OnConnected(const kuka::external::control::kss::InitializationData & init_data) override
+  {
+    hw_interface_->set_server_event(kuka_drivers_core::HardwareEvent::COMMAND_ACCEPTED);
+    RCLCPP_INFO(logger_, "Client successfully established a connection to the mxAutomation server");
+    hw_interface_->mxa_init(init_data);
+  }
+
+private:
+  const rclcpp::Logger logger_;
+  KukaMxaRsiHardwareInterface * hw_interface_;
+};
 
 bool IsExternalJoint(const hardware_interface::ComponentInfo & joint)
 {
