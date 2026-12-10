@@ -47,7 +47,7 @@ bool IsValidImpedanceArray(const std::vector<double> & values, double max_value)
 }
 }  // namespace
 
-RobotManagerNodeEkiRsi::RobotManagerNodeEkiRsi()
+RobotManagerNodeExtended::RobotManagerNodeExtended()
 {
   control_mode_pub_ = create_publisher<std_msgs::msg::UInt32>(
     "control_mode_handler/control_mode", rclcpp::SystemDefaultsQoS());
@@ -94,7 +94,7 @@ RobotManagerNodeEkiRsi::RobotManagerNodeEkiRsi()
     });
 }
 
-void RobotManagerNodeEkiRsi::PublishJointImpedance()
+void RobotManagerNodeExtended::PublishJointImpedance()
 {
   const auto stiffness = get_parameter(kJointStiffness).as_double_array();
   const auto damping = get_parameter(kJointDamping).as_double_array();
@@ -122,10 +122,12 @@ void RobotManagerNodeEkiRsi::PublishJointImpedance()
     message.data.push_back(stiffness[axis]);
     message.data.push_back(damping[axis]);
   }
+  // TODO(Svastits): Use a service that responds after the controller writes the command interfaces,
+  // so hardware activation cannot race with the controller update.
   joint_impedance_pub_->publish(message);
 }
 
-CallbackReturn RobotManagerNodeEkiRsi::on_configure(const rclcpp_lifecycle::State &)
+CallbackReturn RobotManagerNodeExtended::on_configure(const rclcpp_lifecycle::State &)
 {
   // Publish initial control mode
   std_msgs::msg::UInt32 message;
@@ -140,12 +142,12 @@ CallbackReturn RobotManagerNodeEkiRsi::on_configure(const rclcpp_lifecycle::Stat
   return result;
 }
 
-CallbackReturn RobotManagerNodeEkiRsi::on_cleanup(const rclcpp_lifecycle::State &)
+CallbackReturn RobotManagerNodeExtended::on_cleanup(const rclcpp_lifecycle::State &)
 {
   return RobotManagerBase::cleanup_driver(GetConfigurationControllers());
 }
 
-std::vector<std::string> RobotManagerNodeEkiRsi::GetConfigurationControllers() const
+std::vector<std::string> RobotManagerNodeExtended::GetConfigurationControllers() const
 {
   std::vector<std::string> controllers = configuration_controllers_;
   if (driver_version_ == "mxa_rsi")
@@ -161,7 +163,7 @@ std::vector<std::string> RobotManagerNodeEkiRsi::GetConfigurationControllers() c
   return controllers;
 }
 
-void RobotManagerNodeEkiRsi::EventSubscriptionCallback(
+void RobotManagerNodeExtended::EventSubscriptionCallback(
   const kuka_driver_interfaces::msg::HardwareEvent::SharedPtr message)
 {
   const auto logger = get_logger();
@@ -198,7 +200,7 @@ void RobotManagerNodeEkiRsi::EventSubscriptionCallback(
   }
 }
 
-bool RobotManagerNodeEkiRsi::OnControlModeChangeRequestAdditionalTasks(const int control_mode)
+bool RobotManagerNodeExtended::OnControlModeChangeRequestAdditionalTasks(const int control_mode)
 {
   const auto logger = get_logger();
 
@@ -276,7 +278,7 @@ int main(int argc, char * argv[])
 
   rclcpp::init(argc, argv);
   rclcpp::executors::MultiThreadedExecutor executor;
-  auto node = std::make_shared<kuka_rsi_driver::RobotManagerNodeEkiRsi>();
+  auto node = std::make_shared<kuka_rsi_driver::RobotManagerNodeExtended>();
   executor.add_node(node->get_node_base_interface());
   executor.spin();
   rclcpp::shutdown();

@@ -28,11 +28,11 @@ using CallbackReturn = rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface
 
 namespace kuka_rsi_driver
 {
-class RobotManagerNodeEkiRsi : public RobotManagerBase
+class RobotManagerNodeExtended : public RobotManagerBase
 {
 public:
-  RobotManagerNodeEkiRsi();
-  ~RobotManagerNodeEkiRsi() = default;
+  RobotManagerNodeExtended();
+  ~RobotManagerNodeExtended() = default;
 
   CallbackReturn on_configure(const rclcpp_lifecycle::State &) override;
 
