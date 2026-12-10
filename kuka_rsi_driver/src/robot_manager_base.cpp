@@ -58,6 +58,15 @@ RobotManagerBase::RobotManagerBase() : kuka_drivers_core::ROS2BaseLCNode("robot_
         kuka_drivers_core::ControllerType::JOINT_POSITION_CONTROLLER_TYPE, controller_name);
     });
 
+  // Register the impedance flag first: the initial control mode is validated on declaration.
+  this->registerStaticParameter<bool>(
+    "mxa_impedance_enabled", false, kuka_drivers_core::ParameterSetAccessRights{true, false},
+    [this](const bool enabled)
+    {
+      mxa_impedance_enabled_ = enabled;
+      return true;
+    });
+
   this->registerParameter<int>(
     "control_mode", static_cast<int>(kuka_drivers_core::ControlMode::JOINT_POSITION_CONTROL),
     kuka_drivers_core::ParameterSetAccessRights{true, true},
@@ -82,14 +91,6 @@ RobotManagerBase::RobotManagerBase() : kuka_drivers_core::ROS2BaseLCNode("robot_
     [this](const bool use_gpio)
     {
       use_gpio_ = use_gpio;
-      return true;
-    });
-
-  this->registerStaticParameter<bool>(
-    "mxa_impedance_enabled", false, kuka_drivers_core::ParameterSetAccessRights{true, false},
-    [this](const bool enabled)
-    {
-      mxa_impedance_enabled_ = enabled;
       return true;
     });
 
