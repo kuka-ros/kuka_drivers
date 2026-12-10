@@ -15,11 +15,8 @@
 #ifndef KUKA_RSI_DRIVER__HARDWARE_INTERFACE_RSI_BASE_HPP_
 #define KUKA_RSI_DRIVER__HARDWARE_INTERFACE_RSI_BASE_HPP_
 
-<<<<<<< HEAD
-=======
 #include <chrono>
 #include <cstdint>
->>>>>>> f798cf1 (Migrate EKI driver to kroshu community support (#25))
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -59,25 +56,11 @@ public:
 
   virtual ~KukaRSIHardwareInterfaceBase() = default;
 
-<<<<<<< HEAD
-  KUKA_RSI_DRIVER_PUBLIC
   CallbackReturn on_init(const hardware_interface::HardwareInfo & info) override;
 
-  KUKA_RSI_DRIVER_PUBLIC
   std::vector<hardware_interface::StateInterface> export_state_interfaces() override;
 
-  KUKA_RSI_DRIVER_PUBLIC
   std::vector<hardware_interface::CommandInterface> export_command_interfaces() override;
-=======
-  CallbackReturn on_init(
-    const hardware_interface::HardwareComponentInterfaceParams & params) override;
-
-  std::vector<hardware_interface::InterfaceDescription>
-  export_unlisted_state_interface_descriptions() override;
-
-  std::vector<hardware_interface::InterfaceDescription>
-  export_unlisted_command_interface_descriptions() override;
->>>>>>> f798cf1 (Migrate EKI driver to kroshu community support (#25))
 
   CallbackReturn on_cleanup(const rclcpp_lifecycle::State &) override;
 

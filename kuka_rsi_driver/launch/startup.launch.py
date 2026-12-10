@@ -423,16 +423,8 @@ def launch_setup(context):
     if use_gpio:
         controllers.update({"gpio_controller": config_file("gpio_controller_config.yaml")})
 
-<<<<<<< HEAD
-    if driver_version.perform(context) in {"eki_rsi", "mxa_rsi"}:
+    if driver_version.perform(context) == "mxa_rsi":
         controllers.update({"control_mode_handler": None, "kss_message_handler": None})
-
-    if driver_version.perform(context) == "mxa_rsi":
-=======
-    if driver_version.perform(context) == "mxa_rsi":
-        controllers["control_mode_handler"] = config_file("kuka_control_mode_handler_config.yaml")
-        controllers["kss_message_handler"] = config_file("kuka_kss_message_handler_config.yaml")
->>>>>>> f798cf1 (Migrate EKI driver to kroshu community support (#25))
         controllers["kuka_brake_test_controller"] = config_file(
             "kuka_brake_test_controller_config.yaml"
         )
