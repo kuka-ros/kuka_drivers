@@ -83,7 +83,7 @@ RobotManagerNodeExtended::RobotManagerNodeExtended()
     [this](const rcl_interfaces::msg::ParameterEvent & event)
     {
       if (
-        event.node == get_fully_qualified_name() &&
+        event.node == get_node_base_interface()->get_fully_qualified_name() &&
         get_current_state().id() == State::PRIMARY_STATE_INACTIVE &&
         std::any_of(
           event.changed_parameters.begin(), event.changed_parameters.end(),
