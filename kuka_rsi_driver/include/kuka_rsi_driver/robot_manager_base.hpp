@@ -106,6 +106,7 @@ protected:
   rclcpp::Client<rcl_interfaces::srv::SetParameters>::SharedPtr set_param_client_;
   std::string robot_model_;
   bool use_gpio_ = false;
+  bool mxa_impedance_enabled_{false};
   std::string position_controller_name_;
 
   kuka_drivers_core::ControllerHandler controller_handler_;
