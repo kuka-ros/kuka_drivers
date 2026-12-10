@@ -78,16 +78,17 @@ RobotManagerNodeExtended::RobotManagerNodeExtended()
   register_impedance_parameter(kJointStiffness, std::numeric_limits<float>::max());
   register_impedance_parameter(kJointDamping, 1.0);
 
-  joint_impedance_parameter_callback_ = add_post_set_parameters_callback(
-    [this](const std::vector<rclcpp::Parameter> & parameters)
+  joint_impedance_parameter_sub_ = create_subscription<rcl_interfaces::msg::ParameterEvent>(
+    "/parameter_events", rclcpp::ParameterEventsQoS(),
+    [this](const rcl_interfaces::msg::ParameterEvent & event)
     {
       if (
+        event.node == get_fully_qualified_name() &&
         get_current_state().id() == State::PRIMARY_STATE_INACTIVE &&
         std::any_of(
-          parameters.begin(), parameters.end(),
-          [](const auto & parameter) {
-            return parameter.get_name() == kJointStiffness || parameter.get_name() == kJointDamping;
-          }))
+          event.changed_parameters.begin(), event.changed_parameters.end(),
+          [](const auto & parameter)
+          { return parameter.name == kJointStiffness || parameter.name == kJointDamping; }))
       {
         PublishJointImpedance();
       }
@@ -147,10 +148,6 @@ CallbackReturn RobotManagerNodeExtended::on_cleanup(const rclcpp_lifecycle::Stat
   return RobotManagerBase::cleanup_driver(GetConfigurationControllers());
 }
 
-<<<<<<< HEAD
-void RobotManagerNodeEkiRsi::EventSubscriptionCallback(
-  const std_msgs::msg::UInt8::SharedPtr message)
-=======
 std::vector<std::string> RobotManagerNodeExtended::GetConfigurationControllers() const
 {
   std::vector<std::string> controllers = configuration_controllers_;
@@ -168,8 +165,7 @@ std::vector<std::string> RobotManagerNodeExtended::GetConfigurationControllers()
 }
 
 void RobotManagerNodeExtended::EventSubscriptionCallback(
-  const kuka_driver_interfaces::msg::HardwareEvent::SharedPtr message)
->>>>>>> 1d9d7c9 (mxAutomation RSI impedance support (#20))
+  const std_msgs::msg::UInt8::SharedPtr message)
 {
   const auto logger = get_logger();
 

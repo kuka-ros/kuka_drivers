@@ -89,6 +89,9 @@ private:
   std::condition_variable init_cv_;
 
   std::array<std::size_t, kImpedanceDof> impedance_joint_indices_{};
+  std::array<double, kImpedanceDof> stiffness_commands_{};
+  std::array<double, kImpedanceDof> damping_commands_{};
+  std::array<double, kImpedanceDof> commanded_position_states_{};
   bool impedance_control_enabled_{false};
   bool external_axes_present_{false};
 

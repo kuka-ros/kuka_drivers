@@ -14,11 +14,7 @@
 
 
 import os
-<<<<<<< HEAD
-=======
-import shlex
 import xml.etree.ElementTree as ET
->>>>>>> 1d9d7c9 (mxAutomation RSI impedance support (#20))
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription

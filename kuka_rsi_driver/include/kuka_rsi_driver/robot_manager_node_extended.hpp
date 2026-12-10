@@ -18,11 +18,8 @@
 #include <string>
 #include <vector>
 
-<<<<<<< HEAD
-=======
-#include "kuka_driver_interfaces/msg/hardware_event.hpp"
+#include "rcl_interfaces/msg/parameter_event.hpp"
 #include "std_msgs/msg/float64_multi_array.hpp"
->>>>>>> 1d9d7c9 (mxAutomation RSI impedance support (#20))
 #include "std_msgs/msg/u_int32.hpp"
 #include "std_msgs/msg/u_int8.hpp"
 
@@ -55,7 +52,8 @@ private:
   bool control_mode_change_finished_ = false;
   rclcpp::Publisher<std_msgs::msg::UInt32>::SharedPtr control_mode_pub_;
   rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr joint_impedance_pub_;
-  PostSetParametersCallbackHandle::SharedPtr joint_impedance_parameter_callback_;
+  rclcpp::Subscription<rcl_interfaces::msg::ParameterEvent>::SharedPtr
+    joint_impedance_parameter_sub_;
 
   std::vector<std::string> configuration_controllers_ = {
     kuka_drivers_core::CONTROL_MODE_HANDLER,

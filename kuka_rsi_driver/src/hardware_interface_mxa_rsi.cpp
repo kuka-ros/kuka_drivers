@@ -87,15 +87,14 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_init(const hardware_interface::Ha
         impedance_joint_indices_.size(), arm_joint_count);
       return CallbackReturn::ERROR;
     }
+    stiffness_commands_.fill(std::numeric_limits<double>::quiet_NaN());
+    damping_commands_.fill(std::numeric_limits<double>::quiet_NaN());
+    commanded_position_states_.fill(std::numeric_limits<double>::quiet_NaN());
   }
 
   return CallbackReturn::SUCCESS;
 }
 
-<<<<<<< HEAD
-std::vector<hardware_interface::CommandInterface>
-KukaMxaRsiHardwareInterface::export_command_interfaces()
-=======
 bool KukaMxaRsiHardwareInterface::CheckJointCommandInterfaces(
   const hardware_interface::ComponentInfo & joint) const
 {
@@ -131,11 +130,22 @@ bool KukaMxaRsiHardwareInterface::CheckJointStateInterfaces(
     joint, expected_interfaces, logger_);
 }
 
-std::vector<hardware_interface::InterfaceDescription>
-KukaMxaRsiHardwareInterface::export_unlisted_command_interface_descriptions()
->>>>>>> 1d9d7c9 (mxAutomation RSI impedance support (#20))
+std::vector<hardware_interface::CommandInterface>
+KukaMxaRsiHardwareInterface::export_command_interfaces()
 {
   auto command_interfaces = KukaRSIHardwareInterfaceBase::export_command_interfaces();
+  if (impedance_control_enabled_)
+  {
+    for (std::size_t axis = 0; axis < kImpedanceDof; ++axis)
+    {
+      const auto & joint_name = info_.joints[impedance_joint_indices_[axis]].name;
+      command_interfaces.emplace_back(
+        joint_name, hardware_interface::HW_IF_STIFFNESS, &stiffness_commands_[axis]);
+      command_interfaces.emplace_back(
+        joint_name, hardware_interface::HW_IF_DAMPING, &damping_commands_[axis]);
+    }
+  }
+
   command_interfaces.emplace_back(
     hardware_interface::CONFIG_PREFIX, hardware_interface::CONTROL_MODE,
     &control_state_.hw_control_mode_command);
@@ -154,6 +164,15 @@ std::vector<hardware_interface::StateInterface>
 KukaMxaRsiHardwareInterface::export_state_interfaces()
 {
   auto state_interfaces = KukaRSIHardwareInterfaceBase::export_state_interfaces();
+  if (impedance_control_enabled_)
+  {
+    for (std::size_t axis = 0; axis < kImpedanceDof; ++axis)
+    {
+      state_interfaces.emplace_back(
+        info_.joints[impedance_joint_indices_[axis]].name,
+        hardware_interface::HW_IF_COMMANDED_POSITION, &commanded_position_states_[axis]);
+    }
+  }
 
   control_state_.status_manager.RegisterStateInterfaces(state_interfaces);
 
@@ -176,18 +195,10 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_configure(const rclcpp_lifecycle:
   // mxA server does not store control mode / cycle time, initialize with default
   constexpr auto default_cycle_time = RsiCycleTime::RSI_4MS;
   initialize_command_interfaces(
-<<<<<<< HEAD
-    kuka_drivers_core::ControlMode::JOINT_POSITION_CONTROL, RsiCycleTime::RSI_4MS);
+    kuka_drivers_core::ControlMode::JOINT_POSITION_CONTROL, default_cycle_time);
   brake_test_request_ = 0.0;
   brake_test_state_ = 0.0;
   brake_test_error_code_ = 0.0;
-=======
-    kuka_drivers_core::ControlMode::JOINT_POSITION_CONTROL, default_cycle_time);
-  set_command(
-    interface_prefix_ + hardware_interface::COMMAND_PREFIX + "/" +
-      hardware_interface::BRAKE_TEST_REQUEST,
-    0.0);
->>>>>>> 1d9d7c9 (mxAutomation RSI impedance support (#20))
   previous_brake_test_request_ = false;
 
   kuka::external::control::kss::Configuration mxa_config;
@@ -269,9 +280,8 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_activate(const rclcpp_lifecycle::
 {
   // Impedance must be applied before the robot is active; the controller locks
   // the values once RSI streaming starts.
-  const auto control_mode = static_cast<kuka_drivers_core::ControlMode>(get_command(
-    interface_prefix_ + hardware_interface::CONFIG_PREFIX + "/" +
-    hardware_interface::CONTROL_MODE));
+  const auto control_mode =
+    static_cast<kuka_drivers_core::ControlMode>(control_state_.hw_control_mode_command);
   RCLCPP_INFO(
     logger_, "mxA activation: control mode=%d, impedance enabled=%s",
     static_cast<int>(control_mode), impedance_control_enabled_ ? "true" : "false");
@@ -291,24 +301,20 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_activate(const rclcpp_lifecycle::
 
     const auto invalid_value = [](double value)
     { return !std::isfinite(value) || value < 0.0 || value > std::numeric_limits<float>::max(); };
-    std::vector<double> stiffness_commands;
-    std::vector<double> damping_commands;
-    stiffness_commands.reserve(kImpedanceDof);
-    damping_commands.reserve(kImpedanceDof);
-    for (const auto joint_index : impedance_joint_indices_)
+    const std::vector<double> stiffness_commands(
+      stiffness_commands_.begin(), stiffness_commands_.end());
+    const std::vector<double> damping_commands(damping_commands_.begin(), damping_commands_.end());
+    for (std::size_t axis = 0; axis < kImpedanceDof; ++axis)
     {
-      const auto prefix = info_.joints[joint_index].name + "/";
-      const auto stiffness = get_command(prefix + hardware_interface::HW_IF_STIFFNESS);
-      const auto damping = get_command(prefix + hardware_interface::HW_IF_DAMPING);
+      const auto stiffness = stiffness_commands[axis];
+      const auto damping = damping_commands[axis];
       if (invalid_value(stiffness) || invalid_value(damping) || damping > 1.0)
       {
         RCLCPP_ERROR(
           logger_, "Invalid impedance command for %s: stiffness=%g, damping=%g",
-          info_.joints[joint_index].name.c_str(), stiffness, damping);
+          info_.joints[impedance_joint_indices_[axis]].name.c_str(), stiffness, damping);
         return CallbackReturn::ERROR;
       }
-      stiffness_commands.push_back(stiffness);
-      damping_commands.push_back(damping);
     }
 
     RCLCPP_INFO(
@@ -342,25 +348,16 @@ return_type KukaMxaRsiHardwareInterface::read(
 {
   control_state_.status_manager.UpdateStateInterfaces();
 
-<<<<<<< HEAD
-  if (robot_ptr_)
-=======
   if (impedance_control_enabled_)
   {
-    for (const auto joint_index : impedance_joint_indices_)
+    for (std::size_t axis = 0; axis < kImpedanceDof; ++axis)
     {
-      const auto prefix = info_.joints[joint_index].name + "/";
-      set_state(
-        prefix + hardware_interface::HW_IF_COMMANDED_POSITION,
-        get_command(prefix + hardware_interface::HW_IF_POSITION));
+      commanded_position_states_[axis] =
+        interface_data_.position_commands[impedance_joint_indices_[axis]];
     }
   }
 
-  const bool brake_test_requested = get_command(
-                                      interface_prefix_ + hardware_interface::COMMAND_PREFIX + "/" +
-                                      hardware_interface::BRAKE_TEST_REQUEST) != 0.0;
-  if (brake_test_requested != previous_brake_test_request_)
->>>>>>> 1d9d7c9 (mxAutomation RSI impedance support (#20))
+  if (robot_ptr_)
   {
     const bool brake_test_requested = brake_test_request_ != 0.0;
     if (brake_test_requested && !previous_brake_test_request_)
