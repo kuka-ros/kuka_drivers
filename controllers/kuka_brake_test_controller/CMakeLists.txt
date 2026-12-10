@@ -11,7 +11,6 @@ find_package(generate_parameter_library REQUIRED)
 find_package(kuka_driver_interfaces REQUIRED)
 find_package(kuka_drivers_core REQUIRED)
 find_package(kuka-external-control-sdk-iiqka2 CONFIG REQUIRED)
-find_package(lifecycle_msgs REQUIRED)
 find_package(pluginlib REQUIRED)
 find_package(rclcpp REQUIRED)
 
@@ -31,7 +30,6 @@ ament_target_dependencies(
   kuka_driver_interfaces
   kuka_drivers_core
   kuka-external-control-sdk-iiqka2
-  lifecycle_msgs
   rclcpp
 )
 target_link_libraries(

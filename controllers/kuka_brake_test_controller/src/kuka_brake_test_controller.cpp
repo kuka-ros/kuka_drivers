@@ -20,7 +20,6 @@
 #include <functional>
 
 #include "kuka_drivers_core/hardware_interface_types.hpp"
-#include "lifecycle_msgs/msg/state.hpp"
 #include "rclcpp/rclcpp.hpp"
 
 namespace kuka_controllers
@@ -116,12 +115,14 @@ controller_interface::CallbackReturn KukaBrakeTestController::on_activate(
     command_interfaces_[index].set_value(0.0);
   }
   RCLCPP_INFO(get_node()->get_logger(), "Brake-test controller activated");
+  active_.store(true);
   return controller_interface::CallbackReturn::SUCCESS;
 }
 
 controller_interface::CallbackReturn KukaBrakeTestController::on_deactivate(
   const rclcpp_lifecycle::State &)
 {
+  active_.store(false);
   for (size_t index = 0; index < robot_states_.size(); ++index)
   {
     robot_states_[index].command_buffer.store(false);
@@ -129,6 +130,20 @@ controller_interface::CallbackReturn KukaBrakeTestController::on_deactivate(
   }
   RCLCPP_INFO(get_node()->get_logger(), "Brake-test controller deactivated");
   return controller_interface::CallbackReturn::SUCCESS;
+}
+
+controller_interface::CallbackReturn KukaBrakeTestController::on_shutdown(
+  const rclcpp_lifecycle::State & previous_state)
+{
+  active_.store(false);
+  return ControllerInterface::on_shutdown(previous_state);
+}
+
+controller_interface::CallbackReturn KukaBrakeTestController::on_error(
+  const rclcpp_lifecycle::State & previous_state)
+{
+  active_.store(false);
+  return ControllerInterface::on_error(previous_state);
 }
 
 controller_interface::return_type KukaBrakeTestController::update(
@@ -165,7 +180,7 @@ void KukaBrakeTestController::HandleBrakeTestRequest(
     response->message = message;
   };
 
-  if (get_lifecycle_id() != lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE)
+  if (!active_.load())
   {
     set_response({}, "Brake-test controller is inactive");
     return;
@@ -203,8 +218,7 @@ void KukaBrakeTestController::HandleBrakeTestRequest(
   const auto deadline =
     std::chrono::steady_clock::now() + std::chrono::duration<double>(params_.timeout);
 
-  while (status.state != BrakeTestState::IDLE &&
-         get_lifecycle_id() == lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE && rclcpp::ok())
+  while (status.state != BrakeTestState::IDLE && active_.load() && rclcpp::ok())
   {
     if (std::chrono::steady_clock::now() >= deadline)
     {
@@ -215,7 +229,7 @@ void KukaBrakeTestController::HandleBrakeTestRequest(
     rate.sleep();
   }
 
-  if (get_lifecycle_id() != lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE || !rclcpp::ok())
+  if (!active_.load() || !rclcpp::ok())
   {
     set_response({}, "Brake-test controller deactivated");
     return;
@@ -223,7 +237,7 @@ void KukaBrakeTestController::HandleBrakeTestRequest(
 
   robot_state.command_buffer.store(true);
 
-  while (get_lifecycle_id() == lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE && rclcpp::ok())
+  while (active_.load() && rclcpp::ok())
   {
     status = robot_state.latest_status.load();
     if (kuka::external::control::kss::IsFinished(status.state))
@@ -243,7 +257,7 @@ void KukaBrakeTestController::HandleBrakeTestRequest(
   }
 
   robot_state.command_buffer.store(false);
-  if (get_lifecycle_id() != lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE || !rclcpp::ok())
+  if (!active_.load() || !rclcpp::ok())
   {
     set_response({}, "Brake-test controller deactivated");
     return;

@@ -52,6 +52,12 @@ public:
   KUKA_BRAKE_TEST_CONTROLLER_PUBLIC controller_interface::CallbackReturn on_deactivate(
     const rclcpp_lifecycle::State & previous_state) override;
 
+  KUKA_BRAKE_TEST_CONTROLLER_PUBLIC controller_interface::CallbackReturn on_shutdown(
+    const rclcpp_lifecycle::State & previous_state) override;
+
+  KUKA_BRAKE_TEST_CONTROLLER_PUBLIC controller_interface::CallbackReturn on_error(
+    const rclcpp_lifecycle::State & previous_state) override;
+
   KUKA_BRAKE_TEST_CONTROLLER_PUBLIC controller_interface::return_type update(
     const rclcpp::Time & time, const rclcpp::Duration & period) override;
 
@@ -78,6 +84,7 @@ private:
   using ParamListener = kuka_brake_test_controller::ParamListener;
 
   Params params_;
+  std::atomic<bool> active_{false};
   std::vector<std::string> robot_prefixes_;
   std::vector<RobotState> robot_states_;
   rclcpp::Service<BrakeTestService>::SharedPtr brake_test_service_;
