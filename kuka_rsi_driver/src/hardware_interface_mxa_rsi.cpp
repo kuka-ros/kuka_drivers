@@ -12,8 +12,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <limits>
 #include <regex>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -21,11 +25,22 @@
 #include "pluginlib/class_list_macros.hpp"
 
 #include "kuka_drivers_core/hardware_interface_types.hpp"
+#include "kuka_drivers_core/joint_interface_validator.hpp"
 #include "kuka_rsi_driver/event_observers.hpp"
 #include "kuka_rsi_driver/hardware_interface_mxa_rsi.hpp"
 
 namespace kuka_rsi_driver
 {
+namespace
+{
+
+bool IsExternalJoint(const hardware_interface::ComponentInfo & joint)
+{
+  const auto external_param = joint.parameters.find("is_external");
+  return external_param != joint.parameters.end() && external_param->second == "true";
+}
+
+}  // namespace
 
 CallbackReturn KukaMxaRsiHardwareInterface::on_init(
   const hardware_interface::HardwareComponentInterfaceParams & params)
@@ -42,7 +57,75 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_init(
   RCLCPP_INFO(
     logger_, "Robot model verification: %s", verify_robot_model_ ? "enabled" : "disabled");
 
+  const auto impedance_param = info_.hardware_parameters.find("impedance_control_enabled");
+  impedance_control_enabled_ =
+    impedance_param != info_.hardware_parameters.end() && impedance_param->second == "true";
+  external_axes_present_ = std::any_of(info_.joints.begin(), info_.joints.end(), IsExternalJoint);
+  if (impedance_control_enabled_ && external_axes_present_)
+  {
+    RCLCPP_WARN(logger_, "Joint impedance is disabled because the system contains external axes");
+  }
+
+  if (impedance_control_enabled_)
+  {
+    // Send impedance values in the same internal-axis order as the RSI joint configuration.
+    std::size_t arm_joint_count = 0;
+    for (std::size_t joint_index = 0; joint_index < info_.joints.size(); ++joint_index)
+    {
+      if (!IsExternalJoint(info_.joints[joint_index]))
+      {
+        if (arm_joint_count < impedance_joint_indices_.size())
+        {
+          impedance_joint_indices_[arm_joint_count] = joint_index;
+        }
+        ++arm_joint_count;
+      }
+    }
+    if (arm_joint_count != impedance_joint_indices_.size())
+    {
+      RCLCPP_ERROR(
+        logger_, "Impedance requires %zu arm joints, but %zu were configured",
+        impedance_joint_indices_.size(), arm_joint_count);
+      return CallbackReturn::ERROR;
+    }
+  }
+
   return CallbackReturn::SUCCESS;
+}
+
+bool KukaMxaRsiHardwareInterface::CheckJointCommandInterfaces(
+  const hardware_interface::ComponentInfo & joint) const
+{
+  std::vector<std::string> expected_interfaces = {
+    hardware_interface::HW_IF_POSITION, hardware_interface::HW_IF_VELOCITY,
+    hardware_interface::HW_IF_EFFORT};
+  const auto impedance_param = info_.hardware_parameters.find("impedance_control_enabled");
+  if (
+    impedance_param != info_.hardware_parameters.end() && impedance_param->second == "true" &&
+    !IsExternalJoint(joint))
+  {
+    expected_interfaces.push_back(hardware_interface::HW_IF_STIFFNESS);
+    expected_interfaces.push_back(hardware_interface::HW_IF_DAMPING);
+  }
+  return kuka_drivers_core::urdf_validator::ValidateJointCommandInterfaces(
+    joint, expected_interfaces, logger_);
+}
+
+bool KukaMxaRsiHardwareInterface::CheckJointStateInterfaces(
+  const hardware_interface::ComponentInfo & joint) const
+{
+  std::vector<std::string> expected_interfaces = {
+    hardware_interface::HW_IF_POSITION, hardware_interface::HW_IF_VELOCITY,
+    hardware_interface::HW_IF_EFFORT};
+  const auto impedance_param = info_.hardware_parameters.find("impedance_control_enabled");
+  if (
+    impedance_param != info_.hardware_parameters.end() && impedance_param->second == "true" &&
+    !IsExternalJoint(joint))
+  {
+    expected_interfaces.push_back(hardware_interface::HW_IF_COMMANDED_POSITION);
+  }
+  return kuka_drivers_core::urdf_validator::ValidateJointStateInterfaces(
+    joint, expected_interfaces, logger_);
 }
 
 std::vector<hardware_interface::InterfaceDescription>
@@ -97,8 +180,9 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_configure(const rclcpp_lifecycle:
   }
 
   // mxA server does not store control mode / cycle time, initialize with default
+  constexpr auto default_cycle_time = RsiCycleTime::RSI_4MS;
   initialize_command_interfaces(
-    kuka_drivers_core::ControlMode::JOINT_POSITION_CONTROL, RsiCycleTime::RSI_4MS);
+    kuka_drivers_core::ControlMode::JOINT_POSITION_CONTROL, default_cycle_time);
   set_command(
     interface_prefix_ + hardware_interface::COMMAND_PREFIX + "/" +
       hardware_interface::BRAKE_TEST_REQUEST,
@@ -120,7 +204,16 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_configure(const rclcpp_lifecycle:
     return CallbackReturn::ERROR;
   }
 
-  auto status = robot_ptr_->RegisterStatusResponseHandler(
+  // The command interface already caches the default, but the SDK starts at UNSPECIFIED.
+  auto status = robot_ptr_->SetCycleTime(default_cycle_time);
+  if (status.return_code != kuka::external::control::ReturnCode::OK)
+  {
+    RCLCPP_ERROR(logger_, "Initializing mxA RSI cycle time failed: %s", status.message);
+    robot_ptr_.reset();
+    return CallbackReturn::ERROR;
+  }
+
+  status = robot_ptr_->RegisterStatusResponseHandler(
     std::make_unique<StatusUpdateHandler>(this, &control_state_.status_manager));
   if (status.return_code != kuka::external::control::ReturnCode::OK)
   {
@@ -173,6 +266,68 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_configure(const rclcpp_lifecycle:
 
 CallbackReturn KukaMxaRsiHardwareInterface::on_activate(const rclcpp_lifecycle::State & state)
 {
+  // Impedance must be applied before the robot is active; the controller locks
+  // the values once RSI streaming starts.
+  const auto control_mode = static_cast<kuka_drivers_core::ControlMode>(get_command(
+    interface_prefix_ + hardware_interface::CONFIG_PREFIX + "/" +
+    hardware_interface::CONTROL_MODE));
+  RCLCPP_INFO(
+    logger_, "mxA activation: control mode=%d, impedance enabled=%s",
+    static_cast<int>(control_mode), impedance_control_enabled_ ? "true" : "false");
+  if (control_mode == kuka_drivers_core::ControlMode::JOINT_IMPEDANCE_CONTROL)
+  {
+    if (external_axes_present_)
+    {
+      RCLCPP_ERROR(logger_, "Joint impedance cannot be activated when external axes are present");
+      return CallbackReturn::ERROR;
+    }
+
+    if (!impedance_control_enabled_)
+    {
+      RCLCPP_ERROR(logger_, "Joint impedance requested, but impedance_control_enabled is false");
+      return CallbackReturn::ERROR;
+    }
+
+    const auto invalid_value = [](double value)
+    { return !std::isfinite(value) || value < 0.0 || value > std::numeric_limits<float>::max(); };
+    std::vector<double> stiffness_commands;
+    std::vector<double> damping_commands;
+    stiffness_commands.reserve(kImpedanceDof);
+    damping_commands.reserve(kImpedanceDof);
+    for (const auto joint_index : impedance_joint_indices_)
+    {
+      const auto prefix = info_.joints[joint_index].name + "/";
+      const auto stiffness = get_command(prefix + hardware_interface::HW_IF_STIFFNESS);
+      const auto damping = get_command(prefix + hardware_interface::HW_IF_DAMPING);
+      if (invalid_value(stiffness) || invalid_value(damping) || damping > 1.0)
+      {
+        RCLCPP_ERROR(
+          logger_, "Invalid impedance command for %s: stiffness=%g, damping=%g",
+          info_.joints[joint_index].name.c_str(), stiffness, damping);
+        return CallbackReturn::ERROR;
+      }
+      stiffness_commands.push_back(stiffness);
+      damping_commands.push_back(damping);
+    }
+
+    RCLCPP_INFO(
+      logger_, "Sending impedance via mxA TechFunction 4 for %zu axes", stiffness_commands.size());
+    for (std::size_t axis = 0; axis < stiffness_commands.size(); ++axis)
+    {
+      RCLCPP_INFO(
+        logger_, "Impedance A%zu: stiffness=%g, damping=%g", axis + 1, stiffness_commands[axis],
+        damping_commands[axis]);
+    }
+
+    auto status = robot_ptr_->SetImpedance(stiffness_commands, damping_commands);
+    if (status.return_code != kuka::external::control::ReturnCode::OK)
+    {
+      RCLCPP_ERROR(logger_, "Setting impedance failed: %s", status.message);
+      return CallbackReturn::ERROR;
+    }
+    RCLCPP_INFO(logger_, "Impedance parameters applied");
+  }
+
   return KukaRSIHardwareInterfaceBase::extended_activation(state);
 }
 
@@ -186,6 +341,17 @@ return_type KukaMxaRsiHardwareInterface::read(
 {
   control_state_.status_manager.UpdateStateInterfaces(
     *this, unlisted_state_interfaces_, interface_prefix_);
+
+  if (impedance_control_enabled_)
+  {
+    for (const auto joint_index : impedance_joint_indices_)
+    {
+      const auto prefix = info_.joints[joint_index].name + "/";
+      set_state(
+        prefix + hardware_interface::HW_IF_COMMANDED_POSITION,
+        get_command(prefix + hardware_interface::HW_IF_POSITION));
+    }
+  }
 
   const bool brake_test_requested = get_command(
                                       interface_prefix_ + hardware_interface::COMMAND_PREFIX + "/" +
