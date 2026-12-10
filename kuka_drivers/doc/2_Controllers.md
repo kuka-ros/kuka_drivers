@@ -116,7 +116,9 @@ Hybrid Controllers group together related functionalities that are intended to b
 
 ### 4.1. `kuka_kss_message_handler`
 
-The `kuka_kss_message_handler` controller only works for the EKI + RSI driver. It provides two non-real-time capabilities:
+The `kuka_kss_message_handler` controller is used by mxAutomation + RSI and the
+[community-supported EKI + RSI driver](https://github.com/kroshu/kuka_drivers).
+It provides two non-real-time capabilities:
 
 
 - __Set RSI Cycle Time__
@@ -159,7 +161,9 @@ The `kuka_kss_message_handler` controller only works for the EKI + RSI driver. I
   ros2 topic echo /kss_message_handler/status
   ```
 
-__Note:__ These features are available only when the driver is in the __configured__ state. However, status updates are still published in the __active__ state. These updates are only sent if the EKI driver has an idle cycle, meaning no other messages are being transmitted at that moment; this applies to both the configured and the active states.
+__Note:__ The cycle time can be changed only when the driver is in the __configured__ state.
+Status updates are published in both the __configured__ and __active__ states.
+With EKI + RSI, the driver receives updates only during idle EKI cycles.
 
 __Required Parameters__: None
 

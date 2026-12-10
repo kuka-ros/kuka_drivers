@@ -15,44 +15,40 @@
 import os
 
 from ament_index_python.packages import get_package_share_directory
-
 from launch import LaunchDescription
-from launch_ros.actions import Node
-from launch.actions.include_launch_description import IncludeLaunchDescription
-from launch.launch_description_sources.python_launch_description_source import (
-    PythonLaunchDescriptionSource,
-)
-from launch.actions import DeclareLaunchArgument
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
+from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+
+
+def launch_rviz(context):
+    config = LaunchConfiguration("rviz_config").perform(context)
+    if not config.strip():
+        config = os.path.join(
+            get_package_share_directory("kuka_resources"), "config", "view_multi_6_axis_urdf.rviz"
+        )
+
+    return [
+        Node(
+            package="rviz2",
+            executable="rviz2",
+            name="rviz2",
+            output="log",
+            arguments=["-d", config, "--ros-args", "--log-level", "error"],
+        )
+    ]
 
 
 def generate_launch_description():
-    rviz_config = LaunchConfiguration("rviz_config")
-    rviz_config_launch_arg = DeclareLaunchArgument(
-        "rviz_config",
-        default_value=os.path.join(
-            get_package_share_directory("kuka_resources"),
-            "config",
-            "view_multi_6_axis_urdf.rviz",
-        ),
-    )
-
-    startup_launch = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            [get_package_share_directory("kuka_resources"), "/launch/startup.launch.py"]
-        )
-    )
-
     return LaunchDescription(
         [
-            rviz_config_launch_arg,
-            startup_launch,
-            Node(
-                package="rviz2",
-                executable="rviz2",
-                name="rviz2",
-                output="log",
-                arguments=["-d", rviz_config, "--ros-args", "--log-level", "error"],
+            DeclareLaunchArgument("rviz_config", default_value=""),
+            IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(
+                    os.path.join(os.path.dirname(__file__), "dual_arm_startup.launch.py")
+                )
             ),
+            OpaqueFunction(function=launch_rviz),
         ]
     )
