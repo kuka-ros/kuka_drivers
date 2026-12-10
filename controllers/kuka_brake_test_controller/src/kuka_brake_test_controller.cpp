@@ -132,20 +132,6 @@ controller_interface::CallbackReturn KukaBrakeTestController::on_deactivate(
   return controller_interface::CallbackReturn::SUCCESS;
 }
 
-controller_interface::CallbackReturn KukaBrakeTestController::on_shutdown(
-  const rclcpp_lifecycle::State & previous_state)
-{
-  active_.store(false);
-  return ControllerInterface::on_shutdown(previous_state);
-}
-
-controller_interface::CallbackReturn KukaBrakeTestController::on_error(
-  const rclcpp_lifecycle::State & previous_state)
-{
-  active_.store(false);
-  return ControllerInterface::on_error(previous_state);
-}
-
 controller_interface::return_type KukaBrakeTestController::update(
   const rclcpp::Time &, const rclcpp::Duration &)
 {
