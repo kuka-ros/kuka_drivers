@@ -79,12 +79,8 @@ if(BUILD_TESTING)
   add_launch_test(test/test_driver_startup_mxa_rsi.py)
   add_launch_test(test/test_driver_startup_with_external_axis.py)
   add_launch_test(test/test_driver_activation.py)
-<<<<<<< HEAD
-=======
   add_launch_test(test/test_driver_activation_eki_rsi.py TIMEOUT 120)
   add_launch_test(test/test_driver_activation_mxa_rsi.py TIMEOUT 120)
-  add_launch_test(test/test_driver_activation_dual_arm.py)
->>>>>>> 9dabf4d (Add new tests for EKI and MXA RSI driver activation (#19))
 endif()
 
 ## EXPORTS

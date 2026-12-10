@@ -66,7 +66,7 @@ def generate_test_description():
 
 class TestEkiRsiActivation(unittest.TestCase):
     def test_read_stdout(self, proc_output):
-        proc_output.assertWaitFor("Robot initialized", timeout=5)
+        proc_output.assertWaitFor("got segment base", timeout=5)
         proc_output.assertWaitFor(
             f"Successful initialization of hardware '{ROBOT_MODEL}'", timeout=5
         )
