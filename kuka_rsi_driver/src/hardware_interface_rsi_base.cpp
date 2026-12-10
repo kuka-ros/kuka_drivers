@@ -12,10 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include <algorithm>
 #include <cmath>
-#include <limits>
 #include <stdexcept>
+#include <thread>
 #include <vector>
 
 #include "hardware_interface/types/hardware_interface_type_values.hpp"
@@ -187,7 +186,11 @@ KukaRSIHardwareInterfaceBase::export_unlisted_command_interface_descriptions()
   interpolation_count.name = hardware_interface::INTERPOLATION_COUNT;
   interpolation_count.data_type = "double";
   interpolation_count.initial_value = "0";
-  return {{interface_prefix_ + hardware_interface::CONFIG_PREFIX, interpolation_count}};
+  auto interpolation_start_count = interpolation_count;
+  interpolation_start_count.name = hardware_interface::INTERPOLATION_START_COUNT;
+  return {
+    {interface_prefix_ + hardware_interface::CONFIG_PREFIX, interpolation_count},
+    {interface_prefix_ + hardware_interface::CONFIG_PREFIX, interpolation_start_count}};
 }
 
 CallbackReturn KukaRSIHardwareInterfaceBase::on_cleanup(const rclcpp_lifecycle::State &)
@@ -224,40 +227,45 @@ return_type KukaRSIHardwareInterfaceBase::write(const rclcpp::Time &, const rclc
     return return_type::OK;
   }
 
+  if (!runtime_state_.is_async_hardware)
+  {
+    Write();
+    return return_type::OK;
+  }
+
   const auto interpolation_count_name = interface_prefix_ + hardware_interface::CONFIG_PREFIX +
                                         "/" + hardware_interface::INTERPOLATION_COUNT;
-  uint32_t current_count = static_cast<uint32_t>(get_command(interpolation_count_name));
-  // Skip validation while count is 0: EventBroadcaster only increments after all HW interfaces
-  // report CONTROL_STARTED
-  if (current_count > 0 && diagnostics_state_.interpolation_count_initialized)
+  const auto interpolation_start_count_name = interface_prefix_ +
+                                              hardware_interface::CONFIG_PREFIX + "/" +
+                                              hardware_interface::INTERPOLATION_START_COUNT;
+  const uint32_t start = static_cast<uint32_t>(get_command(interpolation_start_count_name));
+  uint32_t end = static_cast<uint32_t>(get_command(interpolation_count_name));
+
+  auto & tracker = diagnostics_state_.interpolation_count_tracker;
+  bool completed_update = tracker.process_counts(start, end);
+  if (!completed_update || tracker.requires_new_update(end))
   {
-    const uint32_t expected_count =
-      (diagnostics_state_.last_interpolation_count_command == std::numeric_limits<uint32_t>::max())
-        ? 0
-        : diagnostics_state_.last_interpolation_count_command + 1;
-
-    if (current_count != expected_count)
-    {
-      current_count = kuka_drivers_core::hardware_interface_utils::WaitForInterpolationCount(
-        expected_count, current_count, runtime_state_.is_async_hardware,
-        [this, &interpolation_count_name]()
-        { return static_cast<uint32_t>(get_command(interpolation_count_name)); });
-
-      if (current_count != expected_count && runtime_state_.is_active)
+    const uint32_t expected_count = tracker.expected_end_count(start, end);
+    end = kuka_drivers_core::hardware_interface_utils::WaitForInterpolationCount(
+      expected_count, end, runtime_state_.is_async_hardware,
+      [this, &interpolation_count_name, &end]()
       {
-        RCLCPP_WARN(
-          logger_, "interpolation_count mismatch before write: expected %u, got %u, hardware is %s",
-          expected_count, current_count, runtime_state_.is_async_hardware ? "async" : "sync");
-      }
-    }
+        end = static_cast<uint32_t>(get_command(interpolation_count_name));
+        return end;
+      });
+    completed_update = end == expected_count;
   }
-  if (current_count > 0)
+  if (!completed_update && runtime_state_.is_active)
   {
-    diagnostics_state_.interpolation_count_initialized = true;
-    diagnostics_state_.last_interpolation_count_command = current_count;
+    RCLCPP_WARN(
+      logger_,
+      "interpolation_count sequencing unresolved before write: start %u, end %u, hardware is %s; "
+      "expected one new completed update with an established counter offset",
+      start, end, runtime_state_.is_async_hardware ? "async" : "sync");
   }
 
   Write();
+  tracker.mark_written(end);
 
   return return_type::OK;
 }
@@ -656,7 +664,6 @@ CallbackReturn KukaRSIHardwareInterfaceBase::extended_activation(const rclcpp_li
 
   runtime_state_.msg_received = false;
   runtime_state_.is_active = true;
-  diagnostics_state_.interpolation_count_initialized = false;
 
   RCLCPP_INFO(logger_, "Received position data from robot controller!");
 
@@ -689,7 +696,6 @@ CallbackReturn KukaRSIHardwareInterfaceBase::extended_deactivation(const rclcpp_
   }
   runtime_state_.is_active = false;
   runtime_state_.msg_received = false;
-  diagnostics_state_.interpolation_count_initialized = false;
   if (control_state_.status_manager.DrivesPowered())
   {
     RCLCPP_INFO(logger_, "Turning off drives");
@@ -778,6 +784,7 @@ void KukaRSIHardwareInterfaceBase::ResetDiagnostics()
   diagnostics_state_.packet_loss_count = 0;
   diagnostics_state_.last_ipoc = 0;
   diagnostics_state_.last_msg_received_time = std::chrono::steady_clock::time_point{};
+  diagnostics_state_.interpolation_count_tracker.reset();
 }
 
 kuka::external::control::Status KukaRSIHardwareInterfaceBase::ChangeCycleTime()

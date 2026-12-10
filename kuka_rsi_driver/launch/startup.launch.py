@@ -72,6 +72,9 @@ def launch_setup(context, *args, **kwargs):
     rt_core = LaunchConfiguration("rt_core")
     rt_prio = LaunchConfiguration("rt_prio")
     lock_memory = LaunchConfiguration("lock_memory")
+    is_async = LaunchConfiguration("is_async")
+    async_thread_priority = LaunchConfiguration("async_thread_priority")
+    async_affinity = LaunchConfiguration("async_affinity")
     enable_rsi_monitoring = LaunchConfiguration("enable_rsi_monitoring")
     enable_krmsgnet_bridge = LaunchConfiguration("enable_krmsgnet_bridge")
     if ns.perform(context) == "":
@@ -258,6 +261,15 @@ def launch_setup(context, *args, **kwargs):
         " ",
         "rsi_xml_config_file:=",
         rsi_xml_config_file,
+        " ",
+        "is_async:=",
+        is_async,
+        " ",
+        "async_thread_priority:=",
+        async_thread_priority,
+        " ",
+        "async_affinity:=",
+        async_affinity,
     ]
 
     if use_external_axis_value:
@@ -354,7 +366,9 @@ def launch_setup(context, *args, **kwargs):
                 "hardware_components_initial_state": {
                     "unconfigured": [tf_prefix + effective_robot_model]
                 },
-                "hardware_synchronization.expect_blocking_read_write": True,
+                "hardware_synchronization.expect_blocking_read_write": (
+                    is_async.perform(context) == "false"
+                ),
                 "hardware_synchronization.minimum_cycle_time": 0.001,
             },
         ],
@@ -390,34 +404,12 @@ def launch_setup(context, *args, **kwargs):
         prefix=prefix_cmd,
     )
 
-    # Spawn controllers
-    def controller_spawner(controller_name, prefix_cmd, param_file=None, activate=False):
-        arg_list = [
-            controller_name,
-            "-c",
-            "controller_manager",
-            "-n",
-            ns,
-        ]
-
-        # Add param-file if it's provided
-        if param_file:
-            arg_list.extend(["--param-file", param_file])
-
-        if not activate:
-            arg_list.append("--inactive")
-
-        return Node(
-            package="controller_manager",
-            executable="spawner",
-            prefix=prefix_cmd,
-            arguments=arg_list,
-        )
-
+    # Spawn controllers with one spawner process, using per-controller options.
+    # If no chain of controllers is specified, this order will be kept in the update sequence.
     controllers = {
-        "joint_state_broadcaster": None,
+        "update_start_controller": config_file("kuka_update_start_controller_config.yaml"),
         "joint_trajectory_controller": config_file(jtc_config_param),
-        "event_broadcaster": config_file("kuka_event_broadcaster_config.yaml"),
+        "joint_state_broadcaster": None,
     }
 
     if use_gpio:
@@ -434,16 +426,28 @@ def launch_setup(context, *args, **kwargs):
     if mxa_impedance_enabled:
         controllers["joint_group_impedance_controller"] = impedance_config_file
 
-    controller_spawners = [
-        controller_spawner(name, prefix_cmd, param_file)
-        for name, param_file in controllers.items()
-    ]
+    controllers["event_broadcaster"] = config_file("kuka_event_broadcaster_config.yaml")
+
+    controller_spawner_args = ["-c", "controller_manager", "-n", ns]
+    for name, param_file in controllers.items():
+        controller_spawner_args.extend(["--controller", name])
+        if param_file:
+            controller_spawner_args.extend(["--param-file", param_file])
+        controller_spawner_args.append("--inactive")
+
+    controller_spawner = Node(
+        package="controller_manager",
+        executable="spawner",
+        prefix=prefix_cmd,
+        arguments=controller_spawner_args,
+    )
 
     nodes_to_start = [
         control_node,
         robot_manager_node,
         robot_state_publisher,
-    ] + controller_spawners
+        controller_spawner,
+    ]
 
     if enable_rsi_monitoring.perform(context) == "true":
         monitor_rsi_port = int(client_port.perform(context))
@@ -590,6 +594,16 @@ def generate_launch_description():
             description=("The priority of the thread that runs the control loop"),
         )
     )
+    launch_arguments.append(
+        DeclareLaunchArgument(
+            "is_async",
+            default_value="true",
+            choices=["true", "false"],
+            description="Run the robot hardware interface asynchronously",
+        )
+    )
+    launch_arguments.append(DeclareLaunchArgument("async_thread_priority", default_value="69"))
+    launch_arguments.append(DeclareLaunchArgument("async_affinity", default_value="[]"))
     launch_arguments.append(
         DeclareLaunchArgument(
             "non_rt_cores",

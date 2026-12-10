@@ -1,0 +1,10 @@
+kuka_update_start_controller:
+  robot_prefixes: {
+    type: string_array,
+    default_value: [""],
+    description: "Names of robot interface prefixes",
+    validation: {
+      not_empty<>: null,
+      unique<>: null,
+    },
+  }

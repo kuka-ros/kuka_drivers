@@ -28,6 +28,23 @@ __Required Parameters__:
 
 - `joints` [string_array]: Names of joints used by the controller
 
+### 1.2. `kuka_update_start_controller`
+
+The `kuka_controllers/UpdateStartController` plugin increments the
+`runtime_config/interpolation_start_count` command interface at the beginning of each controller
+update cycle. It uses no state interfaces or topics.
+
+Load it before all command-producing controllers and load `kuka_event_broadcaster` last.
+Configure identical `robot_prefixes` on both controllers.
+See the [timing overview](./0_Overview.md#interpolation-count---internal-interface)
+for the required `ros2_control` ordering fix and the retry behavior.
+
+__Optional Parameters__:
+
+- `robot_prefixes` (`string[]`, default `['']`): unique robot interface prefixes.
+  An empty string uses `runtime_config/interpolation_start_count`; other entries use
+  `<robot_prefix>_runtime_config/interpolation_start_count`.
+
 ## 2. Broadcasters
 
 Broadcasters receive the state interfaces of a hardware and publish it to a ROS2 topic.

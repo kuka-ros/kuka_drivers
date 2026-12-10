@@ -30,6 +30,7 @@
   <exec_depend>kuka_kss_message_handler</exec_depend>
   <exec_depend>kuka_event_broadcaster</exec_depend>
   <exec_depend>kuka_krmsgnet_bridge</exec_depend>
+  <exec_depend>kuka_update_start_controller</exec_depend>
   <exec_depend>controller_manager</exec_depend>
   <exec_depend>rclpy</exec_depend>
   <exec_depend>python3-psutil</exec_depend>
@@ -38,6 +39,7 @@
 
   <test_depend>kuka_rsi_simulator</test_depend>
   <test_depend>launch_ros</test_depend>
+  <test_depend>ament_cmake_gtest</test_depend>
   <test_depend>launch_testing_ament_cmake</test_depend>
 
   <export>

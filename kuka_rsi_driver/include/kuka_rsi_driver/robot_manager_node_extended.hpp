@@ -55,6 +55,7 @@ private:
   PostSetParametersCallbackHandle::SharedPtr joint_impedance_parameter_callback_;
 
   std::vector<std::string> configuration_controllers_ = {
+    kuka_drivers_core::UPDATE_START_CONTROLLER,
     kuka_drivers_core::CONTROL_MODE_HANDLER,
     kuka_drivers_core::KSS_MESSAGE_HANDLER,
     kuka_drivers_core::EVENT_BROADCASTER,
