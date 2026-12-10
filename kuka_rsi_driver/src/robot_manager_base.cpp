@@ -71,6 +71,14 @@ RobotManagerBase::RobotManagerBase() : kuka_drivers_core::ROS2BaseLCNode("robot_
     "robot_model", "kr6_r700_2", kuka_drivers_core::ParameterSetAccessRights{false, false},
     [this](const std::string & robot_model) { return onRobotModelChangeRequest(robot_model); });
 
+  this->registerStaticParameter<std::string>(
+    "driver_version", driver_version_, kuka_drivers_core::ParameterSetAccessRights{false, false},
+    [this](const std::string & driver_version)
+    {
+      driver_version_ = driver_version;
+      return true;
+    });
+
   this->registerStaticParameter<bool>(
     "use_gpio", false, kuka_drivers_core::ParameterSetAccessRights{false, false},
     [this](const bool use_gpio)

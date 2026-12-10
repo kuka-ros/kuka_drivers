@@ -17,12 +17,17 @@ endif()
 
 # find dependencies
 find_package(ament_cmake REQUIRED)
+find_package(builtin_interfaces REQUIRED)
 find_package(rosidl_default_generators REQUIRED)
 
 rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/FriConfiguration.msg"
   "msg/FRIState.msg"
+  "msg/KRMsgNetEvent.msg"
   "msg/KssStatus.msg"
+  "srv/BrakeTest.srv"
+  DEPENDENCIES
+    builtin_interfaces
 )
 
 if(BUILD_TESTING)

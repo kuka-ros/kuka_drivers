@@ -41,19 +41,13 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_init(const hardware_interface::Ha
   RCLCPP_INFO(
     logger_, "Robot model verification: %s", verify_robot_model_ ? "enabled" : "disabled");
 
-  control_state_.cycle_time_command = 0.0;
-  control_state_.hw_control_mode_command = 0.0;
-
   return CallbackReturn::SUCCESS;
 }
 
 std::vector<hardware_interface::CommandInterface>
 KukaMxaRsiHardwareInterface::export_command_interfaces()
 {
-  std::vector<hardware_interface::CommandInterface> command_interfaces;
-
-  command_interfaces = KukaRSIHardwareInterfaceBase::export_command_interfaces();
-
+  auto command_interfaces = KukaRSIHardwareInterfaceBase::export_command_interfaces();
   command_interfaces.emplace_back(
     hardware_interface::CONFIG_PREFIX, hardware_interface::CONTROL_MODE,
     &control_state_.hw_control_mode_command);
@@ -62,26 +56,42 @@ KukaMxaRsiHardwareInterface::export_command_interfaces()
     hardware_interface::CONFIG_PREFIX, hardware_interface::CYCLE_TIME,
     &control_state_.cycle_time_command);
 
+  command_interfaces.emplace_back(
+    hardware_interface::COMMAND_PREFIX, hardware_interface::BRAKE_TEST_REQUEST,
+    &brake_test_request_);
   return command_interfaces;
 }
 
 std::vector<hardware_interface::StateInterface>
 KukaMxaRsiHardwareInterface::export_state_interfaces()
 {
-  std::vector<hardware_interface::StateInterface> state_interfaces;
-
-  state_interfaces = KukaRSIHardwareInterfaceBase::export_state_interfaces();
+  auto state_interfaces = KukaRSIHardwareInterfaceBase::export_state_interfaces();
 
   control_state_.status_manager.RegisterStateInterfaces(state_interfaces);
+
+  state_interfaces.emplace_back(
+    hardware_interface::STATE_PREFIX, hardware_interface::BRAKE_TEST_STATE, &brake_test_state_);
+  state_interfaces.emplace_back(
+    hardware_interface::STATE_PREFIX, hardware_interface::BRAKE_TEST_ERROR_CODE,
+    &brake_test_error_code_);
 
   return state_interfaces;
 }
 
 CallbackReturn KukaMxaRsiHardwareInterface::on_configure(const rclcpp_lifecycle::State &)
 {
+  {
+    std::lock_guard<std::mutex> lk{init_mtx_};
+    init_report_ = {};
+  }
+
   // mxA server does not store control mode / cycle time, initialize with default
   initialize_command_interfaces(
     kuka_drivers_core::ControlMode::JOINT_POSITION_CONTROL, RsiCycleTime::RSI_4MS);
+  brake_test_request_ = 0.0;
+  brake_test_state_ = 0.0;
+  brake_test_error_code_ = 0.0;
+  previous_brake_test_request_ = false;
 
   kuka::external::control::kss::Configuration mxa_config;
   mxa_config.installed_interface =
@@ -98,30 +108,39 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_configure(const rclcpp_lifecycle:
     return CallbackReturn::ERROR;
   }
 
-  RCLCPP_INFO(
-    logger_, "Network setup successful - Controller: %s, mxA port: %d, RSI listening on %s:%d",
-    mxa_config.kli_ip_address.c_str(), mxa_config.mxa_client_port, mxa_config.client_ip.c_str(),
-    mxa_config.client_port);
-
   auto status = robot_ptr_->RegisterStatusResponseHandler(
     std::make_unique<StatusUpdateHandler>(this, &control_state_.status_manager));
   if (status.return_code != kuka::external::control::ReturnCode::OK)
   {
     RCLCPP_ERROR(logger_, "Registering status response handler failed: %s", status.message);
+    robot_ptr_.reset();
     return CallbackReturn::ERROR;
   }
 
   // Wait for the response to arrive from the controller
   std::unique_lock<std::mutex> lk{init_mtx_};
-  init_cv_.wait(lk, [this] { return init_report_.sequence_complete; });
+  if (!init_cv_.wait_for(
+        lk, std::chrono::seconds(1), [this] { return init_report_.sequence_complete; }))
+  {
+    RCLCPP_ERROR(
+      logger_,
+      "Timed out waiting for the mxAutomation server at %s; verify that it sends initialization "
+      "data to client port %d",
+      mxa_config.kli_ip_address.c_str(), mxa_config.mxa_client_port);
+    lk.unlock();
+    robot_ptr_.reset();
+    return CallbackReturn::ERROR;
+  }
+  const auto init_report = init_report_;
+  lk.unlock();
 
   if (verify_robot_model_)
   {
-    if (!init_report_.ok)
+    if (!init_report.ok)
     {
       RCLCPP_ERROR(
         logger_, "The driver is incompatible with the current hardware and software setup: %s",
-        init_report_.reason.c_str());
+        init_report.reason.c_str());
       robot_ptr_.reset();
       return CallbackReturn::ERROR;
     }
@@ -131,6 +150,11 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_configure(const rclcpp_lifecycle:
   {
     RCLCPP_INFO(logger_, "Robot model verification is disabled, proceeding with the connection.");
   }
+
+  RCLCPP_INFO(
+    logger_, "Network setup successful - Controller: %s, mxA port: %d, RSI listening on %s:%d",
+    mxa_config.kli_ip_address.c_str(), mxa_config.mxa_client_port, mxa_config.client_ip.c_str(),
+    mxa_config.client_port);
 
   return CallbackReturn::SUCCESS;
 }
@@ -150,11 +174,36 @@ return_type KukaMxaRsiHardwareInterface::read(
 {
   control_state_.status_manager.UpdateStateInterfaces();
 
+  if (robot_ptr_)
+  {
+    const bool brake_test_requested = brake_test_request_ != 0.0;
+    if (brake_test_requested && !previous_brake_test_request_)
+    {
+      const auto result = robot_ptr_->RequestBrakeTest();
+      if (
+        result.return_code != kuka::external::control::ReturnCode::OK &&
+        result.return_code != kuka::external::control::ReturnCode::WARN)
+      {
+        RCLCPP_ERROR(logger_, "Brake-test request failed: %s", result.message);
+      }
+    }
+    else if (!brake_test_requested && previous_brake_test_request_)
+    {
+      robot_ptr_->ResetBrakeTestStatus();
+    }
+    previous_brake_test_request_ = brake_test_requested;
+
+    const auto brake_test_status = robot_ptr_->GetBrakeTestStatus();
+    brake_test_state_ = static_cast<double>(brake_test_status.state);
+    brake_test_error_code_ = static_cast<double>(brake_test_status.error_code);
+  }
+
   return KukaRSIHardwareInterfaceBase::read(time, duration);
 }
 
 void KukaMxaRsiHardwareInterface::mxa_init(const InitializationData & init_data)
 {
+  std::lock_guard<std::mutex> lk{init_mtx_};
   if (init_data.GetTotalAxisCount() == 0)
   {
     RCLCPP_WARN(
@@ -164,7 +213,6 @@ void KukaMxaRsiHardwareInterface::mxa_init(const InitializationData & init_data)
   }
   else
   {
-    std::lock_guard<std::mutex> lk{init_mtx_};
     if (info_.joints.size() != init_data.GetTotalAxisCount())
     {
       std::ostringstream oss;

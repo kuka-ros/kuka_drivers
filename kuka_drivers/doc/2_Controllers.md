@@ -60,6 +60,33 @@ The control mode is [defined as an enum](https://github.com/kuka-ros/kuka_driver
 
 __Required Parameters__: None
 
+### 3.2. `kuka_brake_test_controller`
+
+The `kuka_brake_test_controller` requests and monitors a robot brake test. It exposes the
+`kuka_driver_interfaces::srv::BrakeTest` service to trigger the operation and is available
+only with the MXA + RSI driver (`mxa_rsi`).
+
+Call `~/brake_test` while the controller is active:
+
+```shell
+ros2 service call /kuka_brake_test_controller/brake_test kuka_driver_interfaces/srv/BrakeTest "{robot_prefix: ''}"
+```
+
+Each request triggers one brake test for the specified `robot_prefix`. The prefix must match
+an entry in the `robot_prefixes` parameter. The response contains the brake-test `state`, robot
+`error_code`, and result `message`. Rejected or timed-out requests return `IDLE` (`0`) so they
+cannot be mistaken for a previous terminal result. A request requires an active controller, no emergency stop,
+`EXT` operation mode, and no brake test already in progress. Terminal states are `SUCCEEDED` (`4`), `WARNING`
+(`5`), `FAILED` (`6`), `ABORTED` (`7`), and `ERROR` (`8`).
+
+__Required Parameters__: None
+
+__Optional Parameters__:
+
+- `robot_prefixes` (`string[]`, default `['']`): Keep the default for the Humble
+  RSI driver's unprefixed brake-test interfaces.
+- `timeout` (`double`, default `5.0`): Positive timeout in seconds for the complete brake-test
+  operation.
 
 ## 4. Hybrid Controllers
 
@@ -100,6 +127,8 @@ The `kuka_kss_message_handler` controller is loaded for the EKI + RSI and mxAuto
   `motion_possible` | `true`/`false`                           | Indicates whether motion is possible
   `operation_mode`  | `1` (T1), `2` (T2), `3` (AUT), `4` (EXT) | Represents the robot's current operation mode
   `robot_stopped`   | `true`/`false`                           | Signals whether the robot stopped
+  `brake_test_due`  | `true`/`false`                           | Indicates that a brake test is due
+  `brake_test_warning` | `true`/`false`                       | Indicates a brake-test warning
 
   ```shell
   ros2 topic echo /kss_message_handler/status

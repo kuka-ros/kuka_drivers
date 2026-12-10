@@ -8,6 +8,8 @@
       type: joint_state_broadcaster/JointStateBroadcaster
     control_mode_handler:
       type: kuka_controllers/ControlModeHandler
+    kuka_brake_test_controller:
+      type: kuka_controllers/KukaBrakeTestController
     event_broadcaster:
       type: kuka_controllers/EventBroadcaster
     kss_message_handler:

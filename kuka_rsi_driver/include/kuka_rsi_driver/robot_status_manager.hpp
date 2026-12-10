@@ -45,6 +45,8 @@ public:
     motion_possible_ = static_cast<double>(update.motion_possible_);
     operation_mode_ = static_cast<double>(update.operation_mode_);
     robot_stopped_ = static_cast<double>(update.robot_stopped_);
+    brake_test_due_ = static_cast<double>(update.brake_test_requested_);
+    brake_test_warning_ = static_cast<double>(update.brake_test_warning_);
     return *this;
   }
 
@@ -59,7 +61,9 @@ public:
       {hardware_interface::IN_MOTION, &in_motion_},
       {hardware_interface::MOTION_POSSIBLE, &motion_possible_},
       {hardware_interface::OPERATION_MODE, &operation_mode_},
-      {hardware_interface::ROBOT_STOPPED, &robot_stopped_}};
+      {hardware_interface::ROBOT_STOPPED, &robot_stopped_},
+      {hardware_interface::BRAKE_TEST_DUE, &brake_test_due_},
+      {hardware_interface::BRAKE_TEST_WARNING, &brake_test_warning_}};
 
     for (const auto & [name, value_ptr] : interface_data)
     {
@@ -89,6 +93,8 @@ private:
   double motion_possible_ = 0.0;
   double operation_mode_ = 0.0;
   double robot_stopped_ = 0.0;
+  double brake_test_due_ = 0.0;
+  double brake_test_warning_ = 0.0;
 };
 
 class StatusManager

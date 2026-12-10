@@ -48,6 +48,14 @@ CallbackReturn KukaRSIHardwareInterface::on_activate(const rclcpp_lifecycle::Sta
   ResetDiagnostics();
 
   Read(10 * READ_TIMEOUT_MS);
+  if (!runtime_state_.msg_received)
+  {
+    RCLCPP_ERROR(
+      logger_,
+      "Activation failed because no RSI motion state was received. Check the local client IP/port "
+      "and the RSI configuration on the controller.");
+    return CallbackReturn::FAILURE;
+  }
 
   std::copy(
     interface_data_.position_states.cbegin(), interface_data_.position_states.cend(),
