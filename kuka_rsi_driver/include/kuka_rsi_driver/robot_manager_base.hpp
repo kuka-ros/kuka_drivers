@@ -104,8 +104,13 @@ protected:
     change_controller_state_client_;
   rclcpp::CallbackGroup::SharedPtr cbg_;
   rclcpp::Client<rcl_interfaces::srv::SetParameters>::SharedPtr set_param_client_;
+<<<<<<< HEAD
   std::string robot_model_;
   std::string driver_version_{"eki_rsi"};
+=======
+  std::vector<std::string> robot_models_;
+  std::string driver_version_{"rsi_only"};
+>>>>>>> f798cf1 (Migrate EKI driver to kroshu community support (#25))
   bool use_gpio_ = false;
   bool mxa_impedance_enabled_{false};
   std::string position_controller_name_;
