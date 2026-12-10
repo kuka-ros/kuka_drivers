@@ -105,7 +105,7 @@ protected:
   rclcpp::CallbackGroup::SharedPtr cbg_;
   rclcpp::Client<rcl_interfaces::srv::SetParameters>::SharedPtr set_param_client_;
   std::string robot_model_;
-  std::string driver_version_{"eki_rsi"};
+  std::string driver_version_{"rsi_only"};
   bool use_gpio_ = false;
   bool mxa_impedance_enabled_{false};
   std::string position_controller_name_;

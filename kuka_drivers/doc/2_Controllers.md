@@ -94,7 +94,9 @@ Hybrid Controllers group together related functionalities that are intended to b
 
 ### 4.1. `kuka_kss_message_handler`
 
-The `kuka_kss_message_handler` controller is loaded for the EKI + RSI and mxAutomation + RSI drivers. It provides two non-real-time capabilities:
+The `kuka_kss_message_handler` controller is used by mxAutomation + RSI and the
+[community-supported EKI + RSI driver](https://github.com/kroshu/kuka_drivers).
+It provides two non-real-time capabilities:
 
 
 - __Set RSI Cycle Time__

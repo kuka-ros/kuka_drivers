@@ -39,7 +39,14 @@ def _ros2_control_macro_file_from_family(robot_family):
     return f"kr_{robot_family}_ros2_control_macro.xacro"
 
 
-def launch_setup(context, *args, **kwargs):
+def _reject_legacy_eki(context):
+    if LaunchConfiguration("driver_version", default="rsi_only").perform(context) == "eki_rsi":
+        raise RuntimeError(
+            "EKI + RSI has moved to Kroshu. Use the launch files in kuka_eki_rsi_driver."
+        )
+
+
+def launch_setup(context):
     robot_model = LaunchConfiguration("robot_model")
     robot_family = LaunchConfiguration("robot_family")
     use_external_axis = LaunchConfiguration("use_external_axis")
@@ -416,10 +423,8 @@ def launch_setup(context, *args, **kwargs):
     if use_gpio:
         controllers.update({"gpio_controller": config_file("gpio_controller_config.yaml")})
 
-    if driver_version.perform(context) in {"eki_rsi", "mxa_rsi"}:
-        controllers.update({"control_mode_handler": None, "kss_message_handler": None})
-
     if driver_version.perform(context) == "mxa_rsi":
+        controllers.update({"control_mode_handler": None, "kss_message_handler": None})
         controllers["kuka_brake_test_controller"] = config_file(
             "kuka_brake_test_controller_config.yaml"
         )
@@ -516,13 +521,16 @@ def generate_launch_description():
     launch_arguments.append(DeclareLaunchArgument("kl_prefix", default_value="rail_"))
     launch_arguments.append(DeclareLaunchArgument("mode", default_value="hardware"))
     launch_arguments.append(DeclareLaunchArgument("gpio_config", default_value=""))
-    launch_arguments.append(
-        DeclareLaunchArgument(
-            "driver_version",
-            default_value="rsi_only",
-            description="Select the driver version to use",
-            choices=["rsi_only", "eki_rsi", "mxa_rsi"],
-        )
+    launch_arguments.extend(
+        [
+            OpaqueFunction(function=_reject_legacy_eki),
+            DeclareLaunchArgument(
+                "driver_version",
+                default_value="rsi_only",
+                choices=["rsi_only", "mxa_rsi"],
+                description="Select the driver version to use",
+            ),
+        ]
     )
     launch_arguments.append(DeclareLaunchArgument("namespace", default_value=""))
     launch_arguments.append(DeclareLaunchArgument("client_ip", default_value="0.0.0.0"))
