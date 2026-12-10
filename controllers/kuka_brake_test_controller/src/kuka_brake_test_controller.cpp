@@ -113,11 +113,7 @@ controller_interface::CallbackReturn KukaBrakeTestController::on_activate(
   for (size_t index = 0; index < robot_states_.size(); ++index)
   {
     robot_states_[index].command_buffer.store(false);
-    if (!command_interfaces_[index].set_value(0.0))
-    {
-      RCLCPP_ERROR(get_node()->get_logger(), "Failed to reset brake-test command interface");
-      return controller_interface::CallbackReturn::ERROR;
-    }
+    command_interfaces_[index].set_value(0.0);
   }
   RCLCPP_INFO(get_node()->get_logger(), "Brake-test controller activated");
   return controller_interface::CallbackReturn::SUCCESS;
@@ -129,11 +125,7 @@ controller_interface::CallbackReturn KukaBrakeTestController::on_deactivate(
   for (size_t index = 0; index < robot_states_.size(); ++index)
   {
     robot_states_[index].command_buffer.store(false);
-    if (!command_interfaces_[index].set_value(0.0))
-    {
-      RCLCPP_ERROR(get_node()->get_logger(), "Failed to reset brake-test command interface");
-      return controller_interface::CallbackReturn::ERROR;
-    }
+    command_interfaces_[index].set_value(0.0);
   }
   RCLCPP_INFO(get_node()->get_logger(), "Brake-test controller deactivated");
   return controller_interface::CallbackReturn::SUCCESS;
@@ -147,25 +139,16 @@ controller_interface::return_type KukaBrakeTestController::update(
   {
     auto & robot_state = robot_states_[index];
     const auto state_interface_offset = index * state_interfaces_per_robot;
-    const auto previous_status = robot_state.latest_status.load();
     robot_state.emergency_stop.store(
-      static_cast<bool>(state_interfaces_[state_interface_offset].get_optional().value_or(1.0)));
+      static_cast<bool>(state_interfaces_[state_interface_offset].get_value()));
     robot_state.operation_mode.store(static_cast<kuka::external::control::OperationMode>(
-      state_interfaces_[state_interface_offset + 1].get_optional().value_or(
-        static_cast<double>(kuka::external::control::OperationMode::UNSPECIFIED))));
+      state_interfaces_[state_interface_offset + 1].get_value()));
     robot_state.latest_status.store(
-      {static_cast<BrakeTestState>(
-         state_interfaces_[state_interface_offset + 2].get_optional().value_or(
-           static_cast<double>(previous_status.state))),
-       static_cast<int32_t>(state_interfaces_[state_interface_offset + 3].get_optional().value_or(
-         static_cast<double>(previous_status.error_code)))});
+      {static_cast<BrakeTestState>(state_interfaces_[state_interface_offset + 2].get_value()),
+       static_cast<int32_t>(state_interfaces_[state_interface_offset + 3].get_value())});
 
     const double command_value = robot_state.command_buffer.load() ? 1.0 : 0.0;
-    if (!command_interfaces_[index].set_value(command_value))
-    {
-      RCLCPP_ERROR(get_node()->get_logger(), "Failed to write brake-test command interface");
-      return controller_interface::return_type::ERROR;
-    }
+    command_interfaces_[index].set_value(command_value);
   }
   return controller_interface::return_type::OK;
 }

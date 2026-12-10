@@ -67,54 +67,6 @@ public:
   update(const rclcpp::Time &, const rclcpp::Duration &) override;
 
 private:
-<<<<<<< HEAD
-=======
-  using UInt8StatusMember = uint8_t kuka_driver_interfaces::msg::KssStatus::*;
-  using BoolStatusMember = bool kuka_driver_interfaces::msg::KssStatus::*;
-
-  static constexpr std::array<std::pair<UInt8StatusMember, size_t>, 3> UINT8_STATUS_FIELDS = {
-    std::pair<UInt8StatusMember, size_t>{&kuka_driver_interfaces::msg::KssStatus::control_mode, 0},
-    std::pair<UInt8StatusMember, size_t>{&kuka_driver_interfaces::msg::KssStatus::cycle_time, 1},
-    std::pair<UInt8StatusMember, size_t>{
-      &kuka_driver_interfaces::msg::KssStatus::operation_mode, 7}};
-
-  static constexpr std::array<std::pair<BoolStatusMember, size_t>, 8> BOOL_STATUS_FIELDS = {
-    std::pair<BoolStatusMember, size_t>{&kuka_driver_interfaces::msg::KssStatus::drives_powered, 2},
-    std::pair<BoolStatusMember, size_t>{&kuka_driver_interfaces::msg::KssStatus::emergency_stop, 3},
-    std::pair<BoolStatusMember, size_t>{&kuka_driver_interfaces::msg::KssStatus::guard_stop, 4},
-    std::pair<BoolStatusMember, size_t>{&kuka_driver_interfaces::msg::KssStatus::in_motion, 5},
-    std::pair<BoolStatusMember, size_t>{
-      &kuka_driver_interfaces::msg::KssStatus::motion_possible, 6},
-    std::pair<BoolStatusMember, size_t>{&kuka_driver_interfaces::msg::KssStatus::robot_stopped, 8},
-    std::pair<BoolStatusMember, size_t>{&kuka_driver_interfaces::msg::KssStatus::brake_test_due, 9},
-    std::pair<BoolStatusMember, size_t>{
-      &kuka_driver_interfaces::msg::KssStatus::brake_test_warning, 10}};
-
-  static constexpr std::array<const char *, 11> STATE_INTERFACE_NAMES = {
-    hardware_interface::CONTROL_MODE,      hardware_interface::CYCLE_TIME,
-    hardware_interface::DRIVES_POWERED,    hardware_interface::EMERGENCY_STOP,
-    hardware_interface::GUARD_STOP,        hardware_interface::IN_MOTION,
-    hardware_interface::MOTION_POSSIBLE,   hardware_interface::OPERATION_MODE,
-    hardware_interface::ROBOT_STOPPED,     hardware_interface::BRAKE_TEST_DUE,
-    hardware_interface::BRAKE_TEST_WARNING};
-
-  KUKA_KSS_MESSAGE_HANDLER_LOCAL static std::string ComposeInterfaceName(
-    const std::string & robot_name, const std::string & interface_group,
-    const std::string & interface_name);
-  KUKA_KSS_MESSAGE_HANDLER_LOCAL static void AssignStatusFromInterfaces(
-    kuka_driver_interfaces::msg::KssStatus & status,
-    const std::vector<hardware_interface::LoanedStateInterface> & state_interfaces,
-    size_t start_idx);
-
-  template <typename T>
-  static T ReadInterfaceValue(
-    const hardware_interface::LoanedStateInterface & state_interface, const T fallback_value)
-  {
-    return static_cast<T>(
-      state_interface.get_optional().value_or(static_cast<double>(fallback_value)));
-  }
-
->>>>>>> 5328d25 (BrakeTest, KRMsgNet, other improvements (#16))
   KUKA_KSS_MESSAGE_HANDLER_LOCAL void RsiCycleTimeChangedCallback(
     const std_msgs::msg::UInt8::SharedPtr msg);
 
@@ -152,13 +104,15 @@ private:
       std::pair<uint8_t *, size_t>{&status_message_.cycle_time, 1},
       std::pair<uint8_t *, size_t>{&status_message_.operation_mode, 7}};
 
-    const std::array<std::pair<bool *, size_t>, 6> BOOL_MAPPINGS = {
+    const std::array<std::pair<bool *, size_t>, 8> BOOL_MAPPINGS = {
       std::pair<bool *, size_t>{&status_message_.drives_powered, 2},
       std::pair<bool *, size_t>{&status_message_.emergency_stop, 3},
       std::pair<bool *, size_t>{&status_message_.guard_stop, 4},
       std::pair<bool *, size_t>{&status_message_.in_motion, 5},
       std::pair<bool *, size_t>{&status_message_.motion_possible, 6},
-      std::pair<bool *, size_t>{&status_message_.robot_stopped, 8}};
+      std::pair<bool *, size_t>{&status_message_.robot_stopped, 8},
+      std::pair<bool *, size_t>{&status_message_.brake_test_due, 9},
+      std::pair<bool *, size_t>{&status_message_.brake_test_warning, 10}};
   };
 
   std::shared_ptr<realtime_tools::RealtimePublisher<kuka_driver_interfaces::msg::KssStatus>>

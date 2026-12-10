@@ -20,16 +20,14 @@
 #include <string>
 #include <vector>
 
+#include "hardware_interface_rsi_base.hpp"
 #include "rclcpp/macros.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_lifecycle/state.hpp"
 
-#include "kuka/external-control-sdk/kss/brake_test.h"
 #include "kuka/external-control-sdk/kss/mxa/robot_interface.h"
 #include "kuka_drivers_core/control_mode.hpp"
 #include "kuka_rsi_driver/visibility_control.h"
-
-#include "hardware_interface_rsi_base.hpp"
 
 using hardware_interface::return_type;
 using CallbackReturn = rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn;
@@ -52,12 +50,10 @@ public:
   CallbackReturn on_init(const hardware_interface::HardwareInfo &) override;
 
   KUKA_RSI_DRIVER_PUBLIC
-  std::vector<hardware_interface::InterfaceDescription>
-  export_unlisted_command_interface_descriptions() override;
+  std::vector<hardware_interface::CommandInterface> export_command_interfaces() override;
 
   KUKA_RSI_DRIVER_PUBLIC
-  std::vector<hardware_interface::InterfaceDescription>
-  export_unlisted_state_interface_descriptions() override;
+  std::vector<hardware_interface::StateInterface> export_state_interfaces() override;
 
   KUKA_RSI_DRIVER_PUBLIC CallbackReturn on_configure(const rclcpp_lifecycle::State &) override;
 
@@ -85,6 +81,9 @@ private:
   bool verify_robot_model_;
   std::atomic<bool> stop_requested_{false};
 
+  double brake_test_request_ = 0.0;
+  double brake_test_state_ = 0.0;
+  double brake_test_error_code_ = 0.0;
   bool previous_brake_test_request_ = false;
 };
 }  // namespace kuka_rsi_driver

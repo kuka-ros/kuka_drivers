@@ -23,18 +23,11 @@ find_package(rosidl_default_generators REQUIRED)
 rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/FriConfiguration.msg"
   "msg/FRIState.msg"
-<<<<<<< HEAD
-  "msg/KssStatus.msg"
-=======
-  "msg/FRIStateArray.msg"
-  "msg/HardwareEvent.msg"
   "msg/KRMsgNetEvent.msg"
   "msg/KssStatus.msg"
-  "msg/KssStatusArray.msg"
   "srv/BrakeTest.srv"
   DEPENDENCIES
     builtin_interfaces
->>>>>>> 5328d25 (BrakeTest, KRMsgNet, other improvements (#16))
 )
 
 if(BUILD_TESTING)

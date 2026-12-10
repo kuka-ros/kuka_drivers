@@ -297,6 +297,7 @@ Both launch files support the following arguments:
   - `ros2_controller_config_extended.yaml` (used when `driver_version:=eki_rsi` or `driver_version:=mxa_rsi`)
   - `joint_trajectory_controller_config.yaml` (or `joint_trajectory_controller_config_6_axis_kl.yaml` if `use_external_axis` is set to true)
   - `gpio_controller_config.yaml` (used only if a GPIO config path is supplied)
+  - `kuka_brake_test_controller_config.yaml` (used only if `driver_version:=mxa_rsi`)
 - `use_external_axis`: if set to `true`, enables KL (linear track) composition using the `kuka_resources/urdf/robot_with_external_axis_template.urdf.xacro` template (defaults to `false`)
 - `kl_model`: the KL model to use when `use_external_axis` is enabled (default: `kl100_2`)
 - `kl_support_package`: the ROS package providing the KL description (default: `kuka_kl_support`)

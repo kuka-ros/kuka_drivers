@@ -19,6 +19,7 @@ find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_lifecycle REQUIRED)
 find_package(lifecycle_msgs REQUIRED)
+find_package(controller_manager REQUIRED)
 find_package(controller_manager_msgs REQUIRED)
 find_package(hardware_interface REQUIRED)
 
@@ -30,6 +31,10 @@ add_library(kuka_drivers_core SHARED
   src/joint_interface_validator.cpp
 )
 ament_target_dependencies(kuka_drivers_core rclcpp rclcpp_lifecycle lifecycle_msgs hardware_interface)
+
+add_executable(control_node
+  src/control_node.cpp)
+ament_target_dependencies(control_node rclcpp rclcpp_lifecycle controller_manager)
 
 add_executable(lifecycle_manager
   src/lifecycle_manager.cpp)
@@ -68,7 +73,7 @@ install(
   INCLUDES DESTINATION include
 )
 
-install(TARGETS ${PROJECT_NAME} lifecycle_manager
+install(TARGETS ${PROJECT_NAME} control_node lifecycle_manager
   DESTINATION lib/${PROJECT_NAME})
 
 ament_export_include_directories(include)

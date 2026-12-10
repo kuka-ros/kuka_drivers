@@ -60,14 +60,6 @@ The control mode is [defined as an enum](https://github.com/kuka-ros/kuka_driver
 
 __Required Parameters__: None
 
-<<<<<<< HEAD
-=======
-__Optional Parameters__:
-
-- `robot_prefixes` (`string[]`, default `['']`):
-  - Empty string entry (`''`) maps to the unprefixed `runtime_config/control_mode` interface.
-  - Non-empty entries map to prefixed interfaces (`<robot_prefix>_runtime_config/control_mode`).
-
 ### 3.2. `kuka_brake_test_controller`
 
 The `kuka_brake_test_controller` requests and monitors a robot brake test. It exposes the
@@ -91,11 +83,10 @@ __Required Parameters__: None
 
 __Optional Parameters__:
 
-- `robot_prefixes` (`string[]`, default `['']`):
-  Prefixes of the configured robots; use an empty entry for an unprefixed robot.
+- `robot_prefixes` (`string[]`, default `['']`): Keep the default for the Humble
+  RSI driver's unprefixed brake-test interfaces.
 - `timeout` (`double`, default `5.0`): Positive timeout in seconds for the complete brake-test
   operation.
->>>>>>> 5328d25 (BrakeTest, KRMsgNet, other improvements (#16))
 
 ## 4. Hybrid Controllers
 
@@ -136,6 +127,8 @@ The `kuka_kss_message_handler` controller is loaded for the EKI + RSI and mxAuto
   `motion_possible` | `true`/`false`                           | Indicates whether motion is possible
   `operation_mode`  | `1` (T1), `2` (T2), `3` (AUT), `4` (EXT) | Represents the robot's current operation mode
   `robot_stopped`   | `true`/`false`                           | Signals whether the robot stopped
+  `brake_test_due`  | `true`/`false`                           | Indicates that a brake test is due
+  `brake_test_warning` | `true`/`false`                       | Indicates a brake-test warning
 
   ```shell
   ros2 topic echo /kss_message_handler/status

@@ -46,13 +46,10 @@ CallbackReturn KukaEkiRsiHardwareInterface::on_init(const hardware_interface::Ha
   return CallbackReturn::SUCCESS;
 }
 
-std::vector<hardware_interface::InterfaceDescription>
-KukaEkiRsiHardwareInterface::export_unlisted_command_interface_descriptions()
+std::vector<hardware_interface::CommandInterface>
+KukaEkiRsiHardwareInterface::export_command_interfaces()
 {
-<<<<<<< HEAD
-  std::vector<hardware_interface::CommandInterface> command_interfaces;
-
-  command_interfaces = KukaRSIHardwareInterfaceBase::export_command_interfaces();
+  auto command_interfaces = KukaRSIHardwareInterfaceBase::export_command_interfaces();
 
   command_interfaces.emplace_back(
     hardware_interface::CONFIG_PREFIX, hardware_interface::CONTROL_MODE,
@@ -62,26 +59,13 @@ KukaEkiRsiHardwareInterface::export_unlisted_command_interface_descriptions()
     hardware_interface::CONFIG_PREFIX, hardware_interface::CYCLE_TIME,
     &control_state_.cycle_time_command);
 
-=======
-  auto command_interfaces =
-    KukaRSIHardwareInterfaceBase::export_unlisted_command_interface_descriptions();
-  for (const auto & name : {hardware_interface::CONTROL_MODE, hardware_interface::CYCLE_TIME})
-  {
-    hardware_interface::InterfaceInfo info;
-    info.name = name;
-    info.data_type = "double";
-    info.initial_value = "0";
-    command_interfaces.emplace_back(interface_prefix_ + hardware_interface::CONFIG_PREFIX, info);
-  }
->>>>>>> 5328d25 (BrakeTest, KRMsgNet, other improvements (#16))
   return command_interfaces;
 }
 
-std::vector<hardware_interface::InterfaceDescription>
-KukaEkiRsiHardwareInterface::export_unlisted_state_interface_descriptions()
+std::vector<hardware_interface::StateInterface>
+KukaEkiRsiHardwareInterface::export_state_interfaces()
 {
-  auto state_interfaces =
-    KukaRSIHardwareInterfaceBase::export_unlisted_state_interface_descriptions();
+  auto state_interfaces = KukaRSIHardwareInterfaceBase::export_state_interfaces();
 
   control_state_.status_manager.RegisterStateInterfaces(state_interfaces);
 
@@ -174,8 +158,7 @@ CallbackReturn KukaEkiRsiHardwareInterface::on_deactivate(const rclcpp_lifecycle
 return_type KukaEkiRsiHardwareInterface::read(
   const rclcpp::Time & time, const rclcpp::Duration & duration)
 {
-  control_state_.status_manager.UpdateStateInterfaces(
-    *this, unlisted_state_interfaces_, interface_prefix_);
+  control_state_.status_manager.UpdateStateInterfaces();
 
   return KukaRSIHardwareInterfaceBase::read(time, duration);
 }
