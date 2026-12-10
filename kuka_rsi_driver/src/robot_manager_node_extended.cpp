@@ -13,6 +13,8 @@
 // limitations under the License.
 
 #include <algorithm>
+#include <cmath>
+#include <limits>
 
 #include "communication_helpers/ros2_control_tools.hpp"
 #include "communication_helpers/service_tools.hpp"
@@ -28,39 +30,146 @@ using lifecycle_msgs::msg::State;
 
 namespace kuka_rsi_driver
 {
-RobotManagerNodeEkiRsi::RobotManagerNodeEkiRsi()
+namespace
+{
+constexpr std::size_t kImpedanceDof = 6;
+constexpr char kJointStiffness[] = "joint_stiffness";
+constexpr char kJointDamping[] = "joint_damping";
+
+bool IsValidImpedanceArray(const std::vector<double> & values, double max_value)
+{
+  return values.empty() || (values.size() == kImpedanceDof &&
+                            std::all_of(
+                              values.begin(), values.end(),
+                              [max_value](double value) {
+                                return std::isfinite(value) && value >= 0.0 && value <= max_value;
+                              }));
+}
+}  // namespace
+
+RobotManagerNodeExtended::RobotManagerNodeExtended()
 {
   control_mode_pub_ = create_publisher<std_msgs::msg::UInt32>(
     "control_mode_handler/control_mode", rclcpp::SystemDefaultsQoS());
+
+  if (!mxa_impedance_enabled_)
+  {
+    return;
+  }
+
+  joint_impedance_pub_ = create_publisher<std_msgs::msg::Float64MultiArray>(
+    "joint_group_impedance_controller/commands", rclcpp::SystemDefaultsQoS());
+  const auto register_impedance_parameter = [this](const std::string & name, double max_value)
+  {
+    registerParameter<std::vector<double>>(
+      name, {}, kuka_drivers_core::ParameterSetAccessRights{true, false},
+      [this, name, max_value](const std::vector<double> & values)
+      {
+        if (IsValidImpedanceArray(values, max_value))
+        {
+          return true;
+        }
+        RCLCPP_ERROR(
+          get_logger(), "%s must be empty or contain %zu finite values in [0, %g]", name.c_str(),
+          kImpedanceDof, max_value);
+        return false;
+      });
+  };
+  register_impedance_parameter(kJointStiffness, std::numeric_limits<float>::max());
+  register_impedance_parameter(kJointDamping, 1.0);
+
+  joint_impedance_parameter_callback_ = add_post_set_parameters_callback(
+    [this](const std::vector<rclcpp::Parameter> & parameters)
+    {
+      if (
+        get_current_state().id() == State::PRIMARY_STATE_INACTIVE &&
+        std::any_of(
+          parameters.begin(), parameters.end(),
+          [](const auto & parameter) {
+            return parameter.get_name() == kJointStiffness || parameter.get_name() == kJointDamping;
+          }))
+      {
+        PublishJointImpedance();
+      }
+    });
 }
 
-CallbackReturn RobotManagerNodeEkiRsi::on_configure(const rclcpp_lifecycle::State &)
+void RobotManagerNodeExtended::PublishJointImpedance()
 {
-  const auto logger = get_logger();
+  const auto stiffness = get_parameter(kJointStiffness).as_double_array();
+  const auto damping = get_parameter(kJointDamping).as_double_array();
+  if (stiffness.empty() && damping.empty())
+  {
+    return;
+  }
+  if (stiffness.empty() || damping.empty())
+  {
+    RCLCPP_WARN(get_logger(), "Set both joint_stiffness and joint_damping to publish impedance");
+    return;
+  }
+  if (
+    !IsValidImpedanceArray(stiffness, std::numeric_limits<float>::max()) ||
+    !IsValidImpedanceArray(damping, 1.0))
+  {
+    RCLCPP_ERROR(get_logger(), "Invalid joint impedance parameters; no command was published");
+    return;
+  }
 
+  std_msgs::msg::Float64MultiArray message;
+  message.data.reserve(2 * kImpedanceDof);
+  for (std::size_t axis = 0; axis < kImpedanceDof; ++axis)
+  {
+    message.data.push_back(stiffness[axis]);
+    message.data.push_back(damping[axis]);
+  }
+  // TODO(Svastits): Use a service that responds after the controller writes the command interfaces,
+  // so hardware activation cannot race with the controller update.
+  joint_impedance_pub_->publish(message);
+}
+
+CallbackReturn RobotManagerNodeExtended::on_configure(const rclcpp_lifecycle::State &)
+{
   // Publish initial control mode
   std_msgs::msg::UInt32 message;
   message.data = static_cast<int>(control_mode_);
   control_mode_pub_->publish(message);
 
-  if (
-    driver_version_ == "mxa_rsi" &&
-    std::find(
-      configuration_controllers_.begin(), configuration_controllers_.end(),
-      kuka_drivers_core::BRAKE_TEST_CONTROLLER) == configuration_controllers_.end())
+  const auto result = RobotManagerBase::configure_driver(GetConfigurationControllers());
+  if (result == SUCCESS && mxa_impedance_enabled_)
   {
-    configuration_controllers_.push_back(kuka_drivers_core::BRAKE_TEST_CONTROLLER);
+    PublishJointImpedance();
   }
-  return RobotManagerBase::configure_driver(configuration_controllers_);
+  return result;
 }
 
-CallbackReturn RobotManagerNodeEkiRsi::on_cleanup(const rclcpp_lifecycle::State &)
+CallbackReturn RobotManagerNodeExtended::on_cleanup(const rclcpp_lifecycle::State &)
 {
-  return RobotManagerBase::cleanup_driver(configuration_controllers_);
+  return RobotManagerBase::cleanup_driver(GetConfigurationControllers());
 }
 
+<<<<<<< HEAD
 void RobotManagerNodeEkiRsi::EventSubscriptionCallback(
   const std_msgs::msg::UInt8::SharedPtr message)
+=======
+std::vector<std::string> RobotManagerNodeExtended::GetConfigurationControllers() const
+{
+  std::vector<std::string> controllers = configuration_controllers_;
+  if (driver_version_ == "mxa_rsi")
+  {
+    controllers.push_back(kuka_drivers_core::BRAKE_TEST_CONTROLLER);
+  }
+  // The impedance controller must be active before activation so it can write the
+  // stiffness/damping command interfaces the hardware locks in before RSI starts.
+  if (mxa_impedance_enabled_)
+  {
+    controllers.push_back(kuka_drivers_core::JOINT_GROUP_IMPEDANCE_CONTROLLER);
+  }
+  return controllers;
+}
+
+void RobotManagerNodeExtended::EventSubscriptionCallback(
+  const kuka_driver_interfaces::msg::HardwareEvent::SharedPtr message)
+>>>>>>> 1d9d7c9 (mxAutomation RSI impedance support (#20))
 {
   const auto logger = get_logger();
 
@@ -96,12 +205,21 @@ void RobotManagerNodeEkiRsi::EventSubscriptionCallback(
   }
 }
 
-bool RobotManagerNodeEkiRsi::OnControlModeChangeRequestAdditionalTasks(const int control_mode)
+bool RobotManagerNodeExtended::OnControlModeChangeRequestAdditionalTasks(const int control_mode)
 {
   const auto logger = get_logger();
 
   kuka_drivers_core::ControlMode target_control_mode =
     static_cast<kuka_drivers_core::ControlMode>(control_mode);
+
+  if (
+    get_current_state().id() == State::PRIMARY_STATE_ACTIVE &&
+    (target_control_mode == kuka_drivers_core::ControlMode::JOINT_IMPEDANCE_CONTROL ||
+     control_mode_ == kuka_drivers_core::ControlMode::JOINT_IMPEDANCE_CONTROL))
+  {
+    RCLCPP_ERROR(logger, "Deactivate the driver before switching to or from joint impedance");
+    return false;
+  }
 
   // Publish control mode change to control mode handler
   std_msgs::msg::UInt32 message;
@@ -165,7 +283,7 @@ int main(int argc, char * argv[])
 
   rclcpp::init(argc, argv);
   rclcpp::executors::MultiThreadedExecutor executor;
-  auto node = std::make_shared<kuka_rsi_driver::RobotManagerNodeEkiRsi>();
+  auto node = std::make_shared<kuka_rsi_driver::RobotManagerNodeExtended>();
   executor.add_node(node->get_node_base_interface());
   executor.spin();
   rclcpp::shutdown();
