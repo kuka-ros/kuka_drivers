@@ -38,11 +38,12 @@ constexpr char kJointDamping[] = "joint_damping";
 
 bool IsValidImpedanceArray(const std::vector<double> & values, double max_value)
 {
-  return values.empty() ||
-         (values.size() == kImpedanceDof &&
-          std::all_of(values.begin(), values.end(), [max_value](double value) {
-            return std::isfinite(value) && value >= 0.0 && value <= max_value;
-          }));
+  return values.empty() || (values.size() == kImpedanceDof &&
+                            std::all_of(
+                              values.begin(), values.end(),
+                              [max_value](double value) {
+                                return std::isfinite(value) && value >= 0.0 && value <= max_value;
+                              }));
 }
 }  // namespace
 
@@ -58,17 +59,19 @@ RobotManagerNodeEkiRsi::RobotManagerNodeEkiRsi()
 
   joint_impedance_pub_ = create_publisher<std_msgs::msg::Float64MultiArray>(
     "joint_group_impedance_controller/commands", rclcpp::SystemDefaultsQoS());
-  const auto register_impedance_parameter = [this](const std::string & name, double max_value) {
+  const auto register_impedance_parameter = [this](const std::string & name, double max_value)
+  {
     registerParameter<std::vector<double>>(
       name, {}, kuka_drivers_core::ParameterSetAccessRights{true, false},
-      [this, name, max_value](const std::vector<double> & values) {
+      [this, name, max_value](const std::vector<double> & values)
+      {
         if (IsValidImpedanceArray(values, max_value))
         {
           return true;
         }
         RCLCPP_ERROR(
-          get_logger(), "%s must be empty or contain %zu finite values in [0, %g]",
-          name.c_str(), kImpedanceDof, max_value);
+          get_logger(), "%s must be empty or contain %zu finite values in [0, %g]", name.c_str(),
+          kImpedanceDof, max_value);
         return false;
       });
   };
@@ -76,13 +79,15 @@ RobotManagerNodeEkiRsi::RobotManagerNodeEkiRsi()
   register_impedance_parameter(kJointDamping, 1.0);
 
   joint_impedance_parameter_callback_ = add_post_set_parameters_callback(
-    [this](const std::vector<rclcpp::Parameter> & parameters) {
+    [this](const std::vector<rclcpp::Parameter> & parameters)
+    {
       if (
         get_current_state().id() == State::PRIMARY_STATE_INACTIVE &&
-        std::any_of(parameters.begin(), parameters.end(), [](const auto & parameter) {
-          return parameter.get_name() == kJointStiffness ||
-                 parameter.get_name() == kJointDamping;
-        }))
+        std::any_of(
+          parameters.begin(), parameters.end(),
+          [](const auto & parameter) {
+            return parameter.get_name() == kJointStiffness || parameter.get_name() == kJointDamping;
+          }))
       {
         PublishJointImpedance();
       }

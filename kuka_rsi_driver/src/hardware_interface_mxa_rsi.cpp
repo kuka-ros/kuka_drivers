@@ -60,12 +60,10 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_init(
   const auto impedance_param = info_.hardware_parameters.find("impedance_control_enabled");
   impedance_control_enabled_ =
     impedance_param != info_.hardware_parameters.end() && impedance_param->second == "true";
-  external_axes_present_ = std::any_of(
-    info_.joints.begin(), info_.joints.end(), IsExternalJoint);
+  external_axes_present_ = std::any_of(info_.joints.begin(), info_.joints.end(), IsExternalJoint);
   if (impedance_control_enabled_ && external_axes_present_)
   {
-    RCLCPP_WARN(
-      logger_, "Joint impedance is disabled because the system contains external axes");
+    RCLCPP_WARN(logger_, "Joint impedance is disabled because the system contains external axes");
   }
 
   if (impedance_control_enabled_)
@@ -271,7 +269,8 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_activate(const rclcpp_lifecycle::
   // Impedance must be applied before the robot is active; the controller locks
   // the values once RSI streaming starts.
   const auto control_mode = static_cast<kuka_drivers_core::ControlMode>(get_command(
-    interface_prefix_ + hardware_interface::CONFIG_PREFIX + "/" + hardware_interface::CONTROL_MODE));
+    interface_prefix_ + hardware_interface::CONFIG_PREFIX + "/" +
+    hardware_interface::CONTROL_MODE));
   RCLCPP_INFO(
     logger_, "mxA activation: control mode=%d, impedance enabled=%s",
     static_cast<int>(control_mode), impedance_control_enabled_ ? "true" : "false");
@@ -279,8 +278,7 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_activate(const rclcpp_lifecycle::
   {
     if (external_axes_present_)
     {
-      RCLCPP_ERROR(
-        logger_, "Joint impedance cannot be activated when external axes are present");
+      RCLCPP_ERROR(logger_, "Joint impedance cannot be activated when external axes are present");
       return CallbackReturn::ERROR;
     }
 
@@ -290,9 +288,8 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_activate(const rclcpp_lifecycle::
       return CallbackReturn::ERROR;
     }
 
-    const auto invalid_value = [](double value) {
-      return !std::isfinite(value) || value < 0.0 || value > std::numeric_limits<float>::max();
-    };
+    const auto invalid_value = [](double value)
+    { return !std::isfinite(value) || value < 0.0 || value > std::numeric_limits<float>::max(); };
     std::vector<double> stiffness_commands;
     std::vector<double> damping_commands;
     stiffness_commands.reserve(kImpedanceDof);
