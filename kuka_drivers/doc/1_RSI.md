@@ -59,6 +59,28 @@ For `mxa_rsi` on an LBR iisy without external axes, `startup.launch.py` loads th
 
 Deactivate the driver before switching to or from joint impedance mode.
 
+### Link loss and recovery
+
+If receiving an RSI motion state times out or sending an RSI reply fails, the hardware
+requests deactivation from `write()` and transitions to `INACTIVE`. No further cyclic
+commands are sent. In `mxa_rsi` mode the mxAutomation connection remains open and controller
+status interfaces continue updating while inactive. Restart RSI through activation
+(`rsi_only` requires restarting the RSI program on the controller).
+
+The cyclic receive timeout defaults to three times the driver's RSI cycle time:
+12 ms for a 4 ms cycle or 36 ms for a 12 ms cycle. Override it with the optional
+`read_timeout_ms` hardware parameter in the URDF `<ros2_control><hardware>` block,
+for example `<param name="read_timeout_ms">20</param>`. It must be a positive 32-bit
+integer in milliseconds; zero (an unbounded receive) and invalid values are rejected
+during initialization. This does not change the first-packet activation waits
+(5 seconds for `mxa_rsi`, 1 minute for `rsi_only`). The robot manager allows
+65 seconds for the `rsi_only` hardware activation service response.
+
+An mxAutomation disconnect instead returns a hardware error. Error processing releases
+the SDK connection and transitions the component to `UNCONFIGURED`. Configure it again
+to reconnect before activating. A reconnect notification alone does not clear a latched
+disconnect.
+
 
 ### Runtime parameters
 

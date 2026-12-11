@@ -67,6 +67,8 @@ public:
 
   CallbackReturn on_cleanup(const rclcpp_lifecycle::State &) override;
 
+  CallbackReturn on_error(const rclcpp_lifecycle::State &) override;
+
   return_type read(const rclcpp::Time &, const rclcpp::Duration &) override;
 
   return_type write(const rclcpp::Time &, const rclcpp::Duration &) override;
@@ -83,7 +85,7 @@ protected:
 
   virtual void Read(const int64_t request_timeout);
 
-  KUKA_RSI_DRIVER_LOCAL void Write();
+  KUKA_RSI_DRIVER_LOCAL bool Write();
 
   KUKA_RSI_DRIVER_LOCAL void ResetDiagnostics();
 
@@ -128,6 +130,7 @@ protected:
     bool is_active = false;
     bool msg_received = false;
     bool is_async_hardware = false;
+    bool rsi_stop_requested = false;
   };
 
   struct DiagnosticsState
@@ -166,7 +169,7 @@ protected:
   static constexpr std::chrono::milliseconds INIT_WAIT_DURATION{100};
   static constexpr std::chrono::seconds DRIVES_POWERED_TIMEOUT{3};
   static constexpr std::chrono::milliseconds DRIVES_POWERED_CHECK_INTERVAL{100};
-  static constexpr int64_t READ_TIMEOUT_MS = 1'000;
+  static constexpr int64_t ACTIVATION_READ_TIMEOUT_MS = 5'000;
 
   // threshold for logging slow RSI responses
   static constexpr std::chrono::milliseconds kWarningThreshold{2};
@@ -175,6 +178,8 @@ protected:
   std::string interface_prefix_;
 
 private:
+  std::optional<int> read_timeout_ms_;
+
   KUKA_RSI_DRIVER_LOCAL void ConfigureJoints(
     kuka::external::control::kss::Configuration & config) const;
 

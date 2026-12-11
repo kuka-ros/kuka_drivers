@@ -49,6 +49,12 @@ public:
     hw_interface_->mxa_init(init_data);
   }
 
+  void OnDisconnected() override
+  {
+    hw_interface_->mxa_disconnected();
+    RCLCPP_ERROR(logger_, "mxAutomation connection lost; reconfigure the hardware to reconnect");
+  }
+
 private:
   const rclcpp::Logger logger_;
   KukaMxaRsiHardwareInterface * hw_interface_;
@@ -194,6 +200,8 @@ KukaMxaRsiHardwareInterface::export_unlisted_state_interface_descriptions()
 
 CallbackReturn KukaMxaRsiHardwareInterface::on_configure(const rclcpp_lifecycle::State &)
 {
+  robot_ptr_.reset();
+  mxa_disconnected_ = false;
   {
     std::lock_guard<std::mutex> lk{init_mtx_};
     init_report_ = {};
@@ -259,6 +267,13 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_configure(const rclcpp_lifecycle:
   const auto init_report = init_report_;
   lk.unlock();
 
+  if (mxa_disconnected_)
+  {
+    RCLCPP_ERROR(logger_, "mxAutomation disconnected during configuration");
+    robot_ptr_.reset();
+    return CallbackReturn::ERROR;
+  }
+
   if (verify_robot_model_)
   {
     if (!init_report.ok)
@@ -286,6 +301,12 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_configure(const rclcpp_lifecycle:
 
 CallbackReturn KukaMxaRsiHardwareInterface::on_activate(const rclcpp_lifecycle::State & state)
 {
+  if (mxa_disconnected_)
+  {
+    RCLCPP_ERROR(logger_, "mxAutomation is disconnected; reconfigure before activation");
+    return CallbackReturn::ERROR;
+  }
+
   // Impedance must be applied before the robot is active; the controller locks
   // the values once RSI streaming starts.
   const auto control_mode = static_cast<kuka_drivers_core::ControlMode>(get_command(
@@ -359,6 +380,11 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_deactivate(const rclcpp_lifecycle
 return_type KukaMxaRsiHardwareInterface::read(
   const rclcpp::Time & time, const rclcpp::Duration & duration)
 {
+  if (mxa_disconnected_)
+  {
+    return return_type::ERROR;
+  }
+
   control_state_.status_manager.UpdateStateInterfaces(
     *this, unlisted_state_interfaces_, interface_prefix_);
 
@@ -405,8 +431,21 @@ return_type KukaMxaRsiHardwareInterface::read(
       hardware_interface::BRAKE_TEST_ERROR_CODE,
     static_cast<double>(brake_test_status.error_code));
 
-  return KukaRSIHardwareInterfaceBase::read(time, duration);
+  const auto result = KukaRSIHardwareInterfaceBase::read(time, duration);
+  return mxa_disconnected_ ? return_type::ERROR : result;
 }
+
+return_type KukaMxaRsiHardwareInterface::write(
+  const rclcpp::Time & time, const rclcpp::Duration & duration)
+{
+  if (mxa_disconnected_)
+  {
+    return return_type::ERROR;
+  }
+  return KukaRSIHardwareInterfaceBase::write(time, duration);
+}
+
+void KukaMxaRsiHardwareInterface::mxa_disconnected() { mxa_disconnected_ = true; }
 
 void KukaMxaRsiHardwareInterface::mxa_init(const InitializationData & init_data)
 {

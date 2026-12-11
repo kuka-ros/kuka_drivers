@@ -13,9 +13,9 @@
 // limitations under the License.
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <limits>
-#include <stdexcept>
 #include <vector>
 
 #include "hardware_interface/types/hardware_interface_type_values.hpp"
@@ -36,6 +36,22 @@ CallbackReturn KukaRSIHardwareInterfaceBase::on_init(
   if (hardware_interface::SystemInterface::on_init(params) != CallbackReturn::SUCCESS)
   {
     return CallbackReturn::ERROR;
+  }
+
+  const auto timeout_param = info_.hardware_parameters.find("read_timeout_ms");
+  if (timeout_param != info_.hardware_parameters.end())
+  {
+    const auto & value = timeout_param->second;
+    int timeout_ms = 0;
+    const auto [end, error] =
+      std::from_chars(value.data(), value.data() + value.size(), timeout_ms);
+    if (error != std::errc{} || end != value.data() + value.size() || timeout_ms <= 0)
+    {
+      RCLCPP_ERROR(
+        logger_, "read_timeout_ms must be a positive 32-bit integer, got '%s'", value.c_str());
+      return CallbackReturn::ERROR;
+    }
+    read_timeout_ms_ = timeout_ms;
   }
 
   for (const auto & joint : info_.joints)
@@ -193,7 +209,15 @@ KukaRSIHardwareInterfaceBase::export_unlisted_command_interface_descriptions()
 CallbackReturn KukaRSIHardwareInterfaceBase::on_cleanup(const rclcpp_lifecycle::State &)
 {
   robot_ptr_.reset();
+  runtime_state_.is_active = false;
+  runtime_state_.msg_received = false;
+  runtime_state_.rsi_stop_requested = false;
   return CallbackReturn::SUCCESS;
+}
+
+CallbackReturn KukaRSIHardwareInterfaceBase::on_error(const rclcpp_lifecycle::State & state)
+{
+  return on_cleanup(state);
 }
 
 return_type KukaRSIHardwareInterfaceBase::read(const rclcpp::Time &, const rclcpp::Duration &)
@@ -207,17 +231,27 @@ return_type KukaRSIHardwareInterfaceBase::read(const rclcpp::Time &, const rclcp
 
   // The first packet is received at activation, Read() should not be called before
   // Add short sleep to avoid RT thread eating CPU
-  if (!runtime_state_.is_active)
+  if (!runtime_state_.is_active || runtime_state_.rsi_stop_requested)
   {
     return return_type::OK;
   }
 
-  Read(READ_TIMEOUT_MS);
+  const int cycle_time_ms = control_state_.prev_cycle_time == RsiCycleTime::RSI_12MS ? 12 : 4;
+  Read(read_timeout_ms_.value_or(3 * cycle_time_ms));
   return return_type::OK;
 }
 
 return_type KukaRSIHardwareInterfaceBase::write(const rclcpp::Time &, const rclcpp::Duration &)
 {
+  if (!runtime_state_.is_active)
+  {
+    return return_type::OK;
+  }
+  if (runtime_state_.rsi_stop_requested)
+  {
+    return return_type::DEACTIVATE;
+  }
+
   // If control is not started or a request is missed, do not send back anything
   if (!runtime_state_.msg_received)
   {
@@ -257,9 +291,7 @@ return_type KukaRSIHardwareInterfaceBase::write(const rclcpp::Time &, const rclc
     diagnostics_state_.last_interpolation_count_command = current_count;
   }
 
-  Write();
-
-  return return_type::OK;
+  return Write() ? return_type::OK : return_type::DEACTIVATE;
 }
 
 bool KukaRSIHardwareInterfaceBase::SetupRobot(
@@ -424,6 +456,7 @@ void KukaRSIHardwareInterfaceBase::Read(const int64_t request_timeout)
   }
   else
   {
+    runtime_state_.rsi_stop_requested = true;
     RCLCPP_ERROR(
       logger_, "Failed to receive RSI motion state while listening on %s:%s: %s",
       info_.hardware_parameters.at("client_ip").c_str(),
@@ -563,6 +596,7 @@ kuka::external::control::kss::GPIOConfiguration KukaRSIHardwareInterfaceBase::Pa
 
 CallbackReturn KukaRSIHardwareInterfaceBase::extended_activation(const rclcpp_lifecycle::State &)
 {
+  runtime_state_.rsi_stop_requested = false;
   ResetDiagnostics();
 
   // The status arrives on the mxA thread; read() may not have copied it yet.
@@ -624,7 +658,7 @@ CallbackReturn KukaRSIHardwareInterfaceBase::extended_activation(const rclcpp_li
 
   // We must first receive the initial position of the robot
   // We set a longer timeout, since the first message might not arrive all that fast
-  Read(5 * READ_TIMEOUT_MS);
+  Read(ACTIVATION_READ_TIMEOUT_MS);
   if (!runtime_state_.msg_received)
   {
     RCLCPP_ERROR(
@@ -652,7 +686,11 @@ CallbackReturn KukaRSIHardwareInterfaceBase::extended_activation(const rclcpp_li
     }
   }
   CopyGPIOStatesToCommands();
-  Write();
+  if (!Write())
+  {
+    robot_ptr_->CancelRsiProgram();
+    return CallbackReturn::FAILURE;
+  }
 
   runtime_state_.msg_received = false;
   runtime_state_.is_active = true;
@@ -719,7 +757,7 @@ CallbackReturn KukaRSIHardwareInterfaceBase::extended_deactivation(const rclcpp_
   return CallbackReturn::SUCCESS;
 }
 
-void KukaRSIHardwareInterfaceBase::Write()
+bool KukaRSIHardwareInterfaceBase::Write()
 {
   // Write values to hardware interface
   auto & control_signal = robot_ptr_->GetControlSignal();
@@ -768,8 +806,12 @@ void KukaRSIHardwareInterfaceBase::Write()
   if (send_reply_status.return_code != kuka::external::control::ReturnCode::OK)
   {
     RCLCPP_ERROR(logger_, "Sending reply failed: %s", send_reply_status.message);
-    throw std::runtime_error("Error sending reply");
+    runtime_state_.msg_received = false;
+    runtime_state_.rsi_stop_requested = true;
+    set_server_event(kuka_drivers_core::HardwareEvent::ERROR);
+    return false;
   }
+  return true;
 }
 
 void KukaRSIHardwareInterfaceBase::ResetDiagnostics()
