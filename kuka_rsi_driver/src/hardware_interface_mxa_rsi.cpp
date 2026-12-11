@@ -436,6 +436,11 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_activate(const rclcpp_lifecycle::
     RCLCPP_ERROR(logger_, "Cannot activate: mxAutomation link lost or activation timed out");
     return CallbackReturn::FAILURE;
   }
+  if (const auto * cause = CheckActivationStatus(false))
+  {
+    RCLCPP_ERROR(logger_, "Cannot activate: %s", cause);
+    return CallbackReturn::FAILURE;
+  }
   ResetDiagnostics();
   runtime_state_.msg_received = false;
   const auto result = ActivateRsi(deadline);
