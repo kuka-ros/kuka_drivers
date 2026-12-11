@@ -64,7 +64,8 @@ Deactivate the driver before switching to or from joint impedance mode.
 If receiving an RSI motion state times out or sending an RSI reply fails, the hardware
 requests deactivation from `write()` and transitions to `INACTIVE`. No further cyclic
 commands are sent. In `mxa_rsi` mode the mxAutomation connection remains open and controller
-status interfaces continue updating while inactive. Restart RSI through activation
+status interfaces continue updating while inactive. Inactive hardware reads sleep for
+1 ms instead of busy-looping while RSI reception is disabled. Restart RSI through activation
 (`rsi_only` requires restarting the RSI program on the controller).
 
 The cyclic receive timeout defaults to three times the driver's RSI cycle time:

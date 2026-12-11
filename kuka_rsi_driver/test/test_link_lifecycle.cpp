@@ -329,7 +329,9 @@ TEST_F(LinkLifecycle, RsiTimeoutDeactivatesAndKeepsMxaStatusLive)
   hardware->robot->status.emergency_stop_ = true;
   hardware->robot->status.guard_stop_ = true;
   hardware->robot->status_handler->OnStatusUpdateReceived(hardware->robot->status);
+  const auto read_start = std::chrono::steady_clock::now();
   EXPECT_EQ(Read(), return_type::OK);
+  EXPECT_GE(std::chrono::steady_clock::now() - read_start, std::chrono::milliseconds(1));
   EXPECT_EQ(hardware->get_state("test_robot/state/emergency_stop"), 1.0);
   EXPECT_EQ(hardware->get_state("test_robot/state/guard_stop"), 1.0);
   EXPECT_EQ(Write(), return_type::OK);

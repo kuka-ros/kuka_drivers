@@ -300,7 +300,13 @@ return_type KukaRSIHardwareInterfaceBase::read(const rclcpp::Time &, const rclcp
 
   // The first packet is received at activation, Read() should not be called before
   // Add short sleep to avoid RT thread eating CPU
-  if (!runtime_state_.is_active || runtime_state_.rsi_stop_requested)
+  if (!runtime_state_.is_active)
+  {
+    // TODO(Svastits): remove this for lyrical, where controller_manager log spamming is fixed
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    return return_type::OK;
+  }
+  if (runtime_state_.rsi_stop_requested)
   {
     return return_type::OK;
   }
