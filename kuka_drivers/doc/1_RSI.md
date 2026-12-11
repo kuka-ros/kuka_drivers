@@ -305,7 +305,7 @@ Upload the generated file to the controller as described in [Update and upload c
     ros2 lifecycle set robot_manager activate
     ```
 
-    - The hardware interface is now waiting for the robot controller to connect, the timeout for this is currently 10 seconds
+    - During activation, the driver waits for the first RSI packet: up to 5 seconds for `mxa_rsi` and up to 1 minute for `rsi_only`. In `rsi_only`, start the RSI program during this wait as described below.
 
 3. Start external control according to your `driver_version`:
   - `rsi_only`: start the RSI program manually on the controller and execute `RSI_MOVECORR()`.
