@@ -78,6 +78,11 @@ during initialization. This does not change the first-packet activation waits
 (5 seconds for `mxa_rsi`, 1 minute for `rsi_only`). The robot manager allows
 65 seconds for the `rsi_only` hardware activation service response.
 
+For `rsi_only` with a 12 ms RSI cycle, **increase `read_timeout_ms` manually**,
+for example `read_timeout_ms:=36`. The configured cycle time is not forwarded to
+the hardware interface in this mode, so its automatic timeout calculation still
+assumes a 4 ms cycle and uses a 12 ms receive timeout instead of 36 ms.
+
 An mxAutomation disconnect instead returns a hardware error. Error processing releases
 the SDK connection and transitions the component to `UNCONFIGURED`. Configure it again
 to reconnect before activating. A reconnect notification alone does not clear a latched
@@ -315,7 +320,7 @@ On successful activation the brakes of the robot will be released and external c
 Both launch files support the following arguments:
 
 - `client_port`: port of the client machine (default: 59152)
-- `read_timeout_ms`: Optional positive integer overriding the cyclic RSI receive timeout in milliseconds. Empty by default, using three RSI cycles (12 ms for a 4 ms cycle or 36 ms for a 12 ms cycle).
+- `read_timeout_ms`: Optional positive integer overriding the cyclic RSI receive timeout in milliseconds. Empty by default, using three times the hardware interface's RSI cycle time (12 ms for a 4 ms cycle or 36 ms for a 12 ms cycle). For `rsi_only` with a 12 ms cycle, set this manually, for example `read_timeout_ms:=36`, because the configured cycle time does not reach the hardware interface.
 - `controller_ip`: The IP address of the KUKA Line Interface (KLI) - not used for `rsi_only` setup
 - `mxa_client_port`: port of the client machine where mxAutomation packets are received (default: 1337)
 - `robot_model` and `robot_family`: defines which robot to use. The available options for the valid model and family combinations can be found in the [readme](https://github.com/kuka-ros/kuka_robot_descriptions?tab=readme-ov-file#what-is-verified) of the `kuka_robot_descriptions` repository.
