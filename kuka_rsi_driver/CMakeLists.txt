@@ -103,6 +103,7 @@ if(BUILD_TESTING)
   add_launch_test(test/test_driver_activation.py)
   add_launch_test(test/test_driver_activation_mxa_rsi.py TIMEOUT 120)
   add_launch_test(test/test_driver_activation_dual_arm.py)
+  add_launch_test(test/test_mxa_disconnect_manager.py TIMEOUT 60)
 endif()
 
 ## EXPORTS

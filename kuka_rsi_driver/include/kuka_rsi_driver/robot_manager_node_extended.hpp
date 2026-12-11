@@ -46,7 +46,10 @@ private:
 
   std::vector<std::string> GetConfigurationControllers() const;
   void PublishJointImpedance();
+  void CleanupAfterMxaDisconnect();
 
+  std::atomic<bool> mxa_cleanup_requested_{false};
+  rclcpp::TimerBase::SharedPtr mxa_cleanup_timer_;
   std::condition_variable control_mode_cv_;
   std::mutex control_mode_cv_m_;
   bool control_mode_change_finished_ = false;

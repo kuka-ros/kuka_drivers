@@ -140,7 +140,8 @@ controller_interface::return_type EventBroadcaster::update(
     // Reset on CONTROL_STOPPED or ERROR
     else if (
       current_event == static_cast<uint8_t>(kuka_drivers_core::HardwareEvent::CONTROL_STOPPED) ||
-      current_event == static_cast<uint8_t>(kuka_drivers_core::HardwareEvent::ERROR))
+      current_event == static_cast<uint8_t>(kuka_drivers_core::HardwareEvent::ERROR) ||
+      current_event == static_cast<uint8_t>(kuka_drivers_core::HardwareEvent::MXA_DISCONNECTED))
     {
       control_active_[i] = false;
       interpolation_count_ = 0;
@@ -149,11 +150,11 @@ controller_interface::return_type EventBroadcaster::update(
 
     if (current_event != last_events_[i])
     {
-      last_events_[i] = current_event;
       event_msg_.robot_name = event_robot_prefixes_[i];
       event_msg_.event = current_event;
       if (event_publisher_->trylock())
       {
+        last_events_[i] = current_event;
         event_publisher_->msg_ = event_msg_;
         event_publisher_->unlockAndPublish();
       }

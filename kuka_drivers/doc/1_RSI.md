@@ -83,10 +83,12 @@ for example `read_timeout_ms:=36`. The configured cycle time is not forwarded to
 the hardware interface in this mode, so its automatic timeout calculation still
 assumes a 4 ms cycle and uses a 12 ms receive timeout instead of 36 ms.
 
-An mxAutomation disconnect instead returns a hardware error. Error processing releases
-the SDK connection and transitions the component to `UNCONFIGURED`. Configure it again
-to reconnect before activating. A reconnect notification alone does not clear a latched
-disconnect.
+An mxAutomation disconnect requests hardware deactivation and publishes a disconnect event.
+The robot manager then deactivates and cleans up the driver, releasing the SDK connection.
+Configure it again to reconnect before activating. A reconnect notification alone does not
+clear a latched disconnect. Without a robot manager, clean up the inactive hardware explicitly
+before reconfiguring it. The event broadcaster must remain active on hardware self-deactivation,
+as configured by the supplied controller manager configuration.
 
 
 ### Runtime parameters

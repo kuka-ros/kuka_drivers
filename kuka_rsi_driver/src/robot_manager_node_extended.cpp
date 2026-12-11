@@ -52,6 +52,12 @@ RobotManagerNodeExtended::RobotManagerNodeExtended()
   control_mode_pub_ = create_publisher<std_msgs::msg::UInt32>(
     "control_mode_handler/control_mode", rclcpp::SystemDefaultsQoS());
 
+  if (driver_version_ == "mxa_rsi")
+  {
+    mxa_cleanup_timer_ =
+      create_wall_timer(std::chrono::milliseconds(100), [this]() { CleanupAfterMxaDisconnect(); });
+  }
+
   if (!mxa_impedance_enabled_)
   {
     return;
@@ -147,6 +153,31 @@ CallbackReturn RobotManagerNodeExtended::on_cleanup(const rclcpp_lifecycle::Stat
   return RobotManagerBase::cleanup_driver(GetConfigurationControllers());
 }
 
+void RobotManagerNodeExtended::CleanupAfterMxaDisconnect()
+{
+  if (!mxa_cleanup_requested_)
+  {
+    return;
+  }
+  if (get_current_state().id() == State::PRIMARY_STATE_ACTIVE)
+  {
+    deactivate();
+  }
+  if (get_current_state().id() == State::PRIMARY_STATE_INACTIVE)
+  {
+    cleanup();
+  }
+  if (get_current_state().id() == State::PRIMARY_STATE_UNCONFIGURED)
+  {
+    mxa_cleanup_requested_ = false;
+  }
+  else
+  {
+    RCLCPP_ERROR_THROTTLE(
+      get_logger(), *get_clock(), 5000, "Could not clean up driver after mxAutomation disconnect");
+  }
+}
+
 std::vector<std::string> RobotManagerNodeExtended::GetConfigurationControllers() const
 {
   std::vector<std::string> controllers = configuration_controllers_;
@@ -171,6 +202,14 @@ void RobotManagerNodeExtended::EventSubscriptionCallback(
   const auto event = static_cast<kuka_drivers_core::HardwareEvent>(message->event);
   switch (event)
   {
+    case kuka_drivers_core::HardwareEvent::MXA_DISCONNECTED:
+      if (driver_version_ == "mxa_rsi")
+      {
+        RCLCPP_ERROR(logger, "mxAutomation connection lost; cleaning up driver");
+        terminate_ = true;
+        mxa_cleanup_requested_ = true;
+      }
+      break;
     case kuka_drivers_core::HardwareEvent::CONTROL_STARTED:
       RCLCPP_INFO(logger, "External control started");
       {

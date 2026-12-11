@@ -303,8 +303,8 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_activate(const rclcpp_lifecycle::
 {
   if (mxa_disconnected_)
   {
-    RCLCPP_ERROR(logger_, "mxAutomation is disconnected; reconfigure before activation");
-    return CallbackReturn::ERROR;
+    RCLCPP_ERROR(logger_, "mxAutomation is disconnected; clean up before reconfiguration");
+    return CallbackReturn::FAILURE;
   }
 
   // Impedance must be applied before the robot is active; the controller locks
@@ -382,11 +382,14 @@ return_type KukaMxaRsiHardwareInterface::read(
 {
   if (mxa_disconnected_)
   {
-    std::lock_guard<std::mutex> lk(event_state_.event_mutex);
     set_state(
       interface_prefix_ + hardware_interface::STATE_PREFIX + "/" + hardware_interface::SERVER_STATE,
-      static_cast<double>(event_state_.last_event));
-    return return_type::ERROR;
+      static_cast<double>(kuka_drivers_core::HardwareEvent::MXA_DISCONNECTED));
+    if (!runtime_state_.is_active)
+    {
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    return return_type::OK;
   }
 
   control_state_.status_manager.UpdateStateInterfaces(
@@ -436,7 +439,7 @@ return_type KukaMxaRsiHardwareInterface::read(
     static_cast<double>(brake_test_status.error_code));
 
   const auto result = KukaRSIHardwareInterfaceBase::read(time, duration);
-  return mxa_disconnected_ ? return_type::ERROR : result;
+  return result;
 }
 
 return_type KukaMxaRsiHardwareInterface::write(
@@ -444,7 +447,7 @@ return_type KukaMxaRsiHardwareInterface::write(
 {
   if (mxa_disconnected_)
   {
-    return return_type::ERROR;
+    return runtime_state_.is_active ? return_type::DEACTIVATE : return_type::OK;
   }
   return KukaRSIHardwareInterfaceBase::write(time, duration);
 }
