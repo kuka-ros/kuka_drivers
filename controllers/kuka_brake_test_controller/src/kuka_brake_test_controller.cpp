@@ -174,12 +174,30 @@ void KukaBrakeTestController::HandleBrakeTestRequest(
   const std::shared_ptr<BrakeTestService::Request> request,
   const std::shared_ptr<BrakeTestService::Response> response)
 {
+  RCLCPP_INFO(
+    get_node()->get_logger(), "Received brake-test request for robot prefix '%s'",
+    request->robot_prefix.c_str());
   const auto set_response =
-    [response](const kuka::external::control::kss::BrakeTestStatus & status, std::string message)
+    [this, request, response](
+      const kuka::external::control::kss::BrakeTestStatus & status, std::string message)
   {
     response->state = static_cast<uint8_t>(status.state);
     response->error_code = status.error_code;
     response->message = message;
+
+    const auto format = "Brake-test result for robot prefix '%s': %s (error code: %d)";
+    if (status.state == BrakeTestState::SUCCEEDED)
+    {
+      RCLCPP_INFO(
+        get_node()->get_logger(), format, request->robot_prefix.c_str(), message.c_str(),
+        status.error_code);
+    }
+    else
+    {
+      RCLCPP_WARN(
+        get_node()->get_logger(), format, request->robot_prefix.c_str(), message.c_str(),
+        status.error_code);
+    }
   };
 
   if (get_lifecycle_id() != lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE)
