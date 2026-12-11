@@ -180,6 +180,8 @@ protected:
 private:
   std::optional<int> read_timeout_ms_;
 
+  void CleanupFailedActivation(bool cancel_rsi_program, bool turn_off_drives);
+
   KUKA_RSI_DRIVER_LOCAL void ConfigureJoints(
     kuka::external::control::kss::Configuration & config) const;
 

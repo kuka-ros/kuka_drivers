@@ -34,13 +34,18 @@ struct LinkState
 {
   ReturnCode receive_result = ReturnCode::OK;
   ReturnCode send_result = ReturnCode::OK;
+  ReturnCode start_result = ReturnCode::OK;
+  ReturnCode turn_on_result = ReturnCode::OK;
   int receives = 0;
   int sends = 0;
   int stops = 0;
   int cancels = 0;
+  int turn_ons = 0;
+  int turn_offs = 0;
   int destroyed = 0;
   std::chrono::milliseconds last_receive_timeout{0};
   bool disconnect_during_receive = false;
+  bool report_drives_powered_on = true;
 };
 
 class FakeRobot : public kss::rsi::Robot
@@ -91,7 +96,7 @@ public:
   Status SetCycleTime(kss::CycleTime) override { return {ReturnCode::OK}; }
   Status StartControlling(kuka::external::control::ControlMode) override
   {
-    return {ReturnCode::OK};
+    return {link_->start_result, "injected start result"};
   }
 
   Status ReceiveMotionState(std::chrono::milliseconds timeout) override
@@ -123,8 +128,25 @@ public:
     return {ReturnCode::OK};
   }
 
-  Status TurnOnDrives() override { return SetDrives(true); }
-  Status TurnOffDrives() override { return SetDrives(false); }
+  Status TurnOnDrives() override
+  {
+    ++link_->turn_ons;
+    if (link_->turn_on_result == ReturnCode::ERROR)
+    {
+      return {link_->turn_on_result, "injected turn-on result"};
+    }
+    if (link_->report_drives_powered_on)
+    {
+      SetDrives(true);
+    }
+    return {link_->turn_on_result};
+  }
+  Status TurnOffDrives() override
+  {
+    ++link_->turn_offs;
+    SetDrives(false);
+    return {ReturnCode::OK};
+  }
 
   std::unique_ptr<kss::IEventHandlerExtension> extension;
   std::unique_ptr<kss::IStatusUpdateHandler> status_handler;
@@ -209,6 +231,12 @@ protected:
     component->export_state_interfaces();
     component->export_command_interfaces();
     ASSERT_EQ(component->configure().id(), State::PRIMARY_STATE_INACTIVE);
+  }
+
+  void SetDrivesPowered(bool powered)
+  {
+    hardware->robot->status.drives_powered_ = powered;
+    hardware->robot->status_handler->OnStatusUpdateReceived(hardware->robot->status);
   }
 
   return_type Read()
@@ -336,6 +364,52 @@ TEST_F(LinkLifecycle, InitialSendFailureDoesNotActivate)
   EXPECT_EQ(component->activate().id(), State::PRIMARY_STATE_INACTIVE);
   EXPECT_EQ(link->destroyed, 0);
   EXPECT_GT(link->cancels, 0);
+  EXPECT_EQ(link->turn_offs, 0);
+}
+
+TEST_F(LinkLifecycle, ActivationStartFailureCancelsAndTurnsOffDrivesEnabledByActivation)
+{
+  SetDrivesPowered(false);
+  link->start_result = ReturnCode::ERROR;
+
+  EXPECT_EQ(component->activate().id(), State::PRIMARY_STATE_INACTIVE);
+  EXPECT_EQ(link->turn_ons, 1);
+  EXPECT_GT(link->cancels, 0);
+  EXPECT_EQ(link->turn_offs, 1);
+  EXPECT_FALSE(hardware->robot->status.drives_powered_);
+}
+
+TEST_F(LinkLifecycle, ActivationReceiveTimeoutCancelsAndTurnsOffDrivesEnabledByActivation)
+{
+  SetDrivesPowered(false);
+  link->receive_result = ReturnCode::TIMEOUT;
+
+  EXPECT_EQ(component->activate().id(), State::PRIMARY_STATE_INACTIVE);
+  EXPECT_GT(link->cancels, 0);
+  EXPECT_EQ(link->turn_offs, 1);
+  EXPECT_FALSE(hardware->robot->status.drives_powered_);
+}
+
+TEST_F(LinkLifecycle, DrivePowerOnFailureRequestsDrivesOff)
+{
+  SetDrivesPowered(false);
+  link->turn_on_result = ReturnCode::ERROR;
+
+  EXPECT_EQ(component->activate().id(), State::PRIMARY_STATE_INACTIVE);
+  EXPECT_EQ(link->turn_ons, 1);
+  EXPECT_EQ(link->cancels, 0);
+  EXPECT_EQ(link->turn_offs, 1);
+}
+
+TEST_F(LinkLifecycle, DrivePowerOnTimeoutRequestsDrivesOff)
+{
+  SetDrivesPowered(false);
+  link->report_drives_powered_on = false;
+
+  EXPECT_EQ(component->activate().id(), State::PRIMARY_STATE_INACTIVE);
+  EXPECT_EQ(link->turn_ons, 1);
+  EXPECT_EQ(link->turn_offs, 1);
+  EXPECT_FALSE(hardware->robot->status.drives_powered_);
 }
 
 TEST_F(LinkLifecycle, MxaDisconnectWhileInactiveErrorsAndConfigureReconnects)

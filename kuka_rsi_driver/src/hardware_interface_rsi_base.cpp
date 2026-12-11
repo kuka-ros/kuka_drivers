@@ -220,6 +220,63 @@ CallbackReturn KukaRSIHardwareInterfaceBase::on_error(const rclcpp_lifecycle::St
   return on_cleanup(state);
 }
 
+void KukaRSIHardwareInterfaceBase::CleanupFailedActivation(
+  bool cancel_rsi_program, bool turn_off_drives)
+{
+  if (cancel_rsi_program)
+  {
+    const auto reset_status = robot_ptr_->ResetControlSignal();
+    if (reset_status.return_code != kuka::external::control::ReturnCode::OK)
+    {
+      RCLCPP_WARN(logger_, "Failed to reset control signal after activation failure.");
+    }
+
+    const auto cancel_status = robot_ptr_->CancelRsiProgram();
+    if (cancel_status.return_code != kuka::external::control::ReturnCode::OK)
+    {
+      RCLCPP_WARN(
+        logger_, "Failed to cancel RSI program after activation failure: %s",
+        cancel_status.message);
+    }
+  }
+
+  runtime_state_.is_active = false;
+  runtime_state_.msg_received = false;
+  runtime_state_.rsi_stop_requested = false;
+  control_state_.prev_control_mode = kuka_drivers_core::ControlMode::CONTROL_MODE_UNSPECIFIED;
+  diagnostics_state_.interpolation_count_initialized = false;
+
+  if (!turn_off_drives)
+  {
+    return;
+  }
+
+  const auto turn_off_status = robot_ptr_->TurnOffDrives();
+  if (turn_off_status.return_code == kuka::external::control::ReturnCode::ERROR)
+  {
+    RCLCPP_ERROR(
+      logger_, "Failed to turn off drives after activation failure: %s", turn_off_status.message);
+    return;
+  }
+
+  control_state_.status_manager.UpdateStateInterfaces(
+    *this, unlisted_state_interfaces_, interface_prefix_);
+  const auto start_time = std::chrono::steady_clock::now();
+  while (control_state_.status_manager.DrivesPowered())
+  {
+    if (
+      std::chrono::steady_clock::now() - start_time >
+      KukaRSIHardwareInterfaceBase::DRIVES_POWERED_TIMEOUT)
+    {
+      RCLCPP_ERROR(logger_, "Timed out waiting for drives to power off after activation failure.");
+      break;
+    }
+    control_state_.status_manager.UpdateStateInterfaces(
+      *this, unlisted_state_interfaces_, interface_prefix_);
+    std::this_thread::sleep_for(KukaRSIHardwareInterfaceBase::DRIVES_POWERED_CHECK_INTERVAL);
+  }
+}
+
 return_type KukaRSIHardwareInterfaceBase::read(const rclcpp::Time &, const rclcpp::Duration &)
 {
   {
@@ -597,6 +654,8 @@ kuka::external::control::kss::GPIOConfiguration KukaRSIHardwareInterfaceBase::Pa
 CallbackReturn KukaRSIHardwareInterfaceBase::extended_activation(const rclcpp_lifecycle::State &)
 {
   runtime_state_.rsi_stop_requested = false;
+  runtime_state_.is_active = false;
+  runtime_state_.msg_received = false;
   ResetDiagnostics();
 
   // The status arrives on the mxA thread; read() may not have copied it yet.
@@ -615,10 +674,18 @@ CallbackReturn KukaRSIHardwareInterfaceBase::extended_activation(const rclcpp_li
     return CallbackReturn::FAILURE;
   }
 
+  bool drives_turned_on_by_activation = false;
   if (!control_state_.status_manager.DrivesPowered())
   {
     RCLCPP_INFO(logger_, "Turning on drives");
-    robot_ptr_->TurnOnDrives();
+    drives_turned_on_by_activation = true;
+    const auto turn_on_status = robot_ptr_->TurnOnDrives();
+    if (turn_on_status.return_code == kuka::external::control::ReturnCode::ERROR)
+    {
+      RCLCPP_ERROR(logger_, "Turning on drives failed: %s", turn_on_status.message);
+      CleanupFailedActivation(false, drives_turned_on_by_activation);
+      return CallbackReturn::FAILURE;
+    }
 
     // Wait for drives to be powered up
     auto start_time = std::chrono::steady_clock::now();
@@ -629,6 +696,7 @@ CallbackReturn KukaRSIHardwareInterfaceBase::extended_activation(const rclcpp_li
         KukaRSIHardwareInterfaceBase::DRIVES_POWERED_TIMEOUT)
       {
         RCLCPP_ERROR(logger_, "Timeout waiting for drives to power on. Check robot state.");
+        CleanupFailedActivation(false, drives_turned_on_by_activation);
         return CallbackReturn::FAILURE;
       }
       control_state_.status_manager.UpdateStateInterfaces(
@@ -650,6 +718,7 @@ CallbackReturn KukaRSIHardwareInterfaceBase::extended_activation(const rclcpp_li
   if (control_status.return_code == kuka::external::control::ReturnCode::ERROR)
   {
     RCLCPP_ERROR(logger_, "Starting external control failed: %s", control_status.message);
+    CleanupFailedActivation(true, drives_turned_on_by_activation);
     return CallbackReturn::FAILURE;
   }
 
@@ -665,7 +734,7 @@ CallbackReturn KukaRSIHardwareInterfaceBase::extended_activation(const rclcpp_li
       logger_,
       "Activation failed because no RSI motion state was received. Check client IP/port and the "
       "RSI configuration on the controller.");
-    robot_ptr_->CancelRsiProgram();
+    CleanupFailedActivation(true, drives_turned_on_by_activation);
     return CallbackReturn::FAILURE;
   }
 
@@ -688,7 +757,7 @@ CallbackReturn KukaRSIHardwareInterfaceBase::extended_activation(const rclcpp_li
   CopyGPIOStatesToCommands();
   if (!Write())
   {
-    robot_ptr_->CancelRsiProgram();
+    CleanupFailedActivation(true, drives_turned_on_by_activation);
     return CallbackReturn::FAILURE;
   }
 
