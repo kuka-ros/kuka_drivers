@@ -1,4 +1,4 @@
-# Copyright 2025 KUKA Hungaria Kft.
+# Copyright 2026 KUKA Hungaria Kft.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,6 +15,7 @@
 import unittest
 
 import launch
+import launch_ros.actions
 import launch_testing.actions
 import launch_testing.markers
 import pytest
@@ -24,8 +25,9 @@ from launch.launch_description_sources.python_launch_description_source import (
     PythonLaunchDescriptionSource,
 )
 
+ROBOT_MODEL = "kr300_r2800_2_mt"
 
-# Launch all of the robot visualisation launch files one by one
+
 @pytest.mark.launch_test
 @launch_testing.markers.keep_alive
 def generate_test_description():
@@ -40,20 +42,38 @@ def generate_test_description():
                     ]
                 ),
                 launch_arguments={
-                    "driver_version": "eki_rsi",
+                    "mode": "mock",
+                    "driver_version": "mxa_rsi",
+                    "robot_family": "fortec",
+                    "robot_model": ROBOT_MODEL,
                 }.items(),
+            ),
+            launch_ros.actions.Node(
+                package="kuka_drivers_core",
+                executable="lifecycle_manager",
+                parameters=[
+                    {
+                        "managed_node": "robot_manager",
+                        "configure_delay": 30.0,
+                        "activate_delay": 40.0,
+                    }
+                ],
             ),
             launch_testing.actions.ReadyToTest(),
         ]
     )
 
 
-class TestDriverStartup(unittest.TestCase):
+class TestMxaRsiActivation(unittest.TestCase):
     def test_read_stdout(self, proc_output):
-        # Check for successful initialization
         proc_output.assertWaitFor("Robot initialized", timeout=5)
-        proc_output.assertWaitFor("Successful initialization of hardware 'kr6_r700_2'", timeout=5)
-        # Check whether disabling automatic activation was successful
         proc_output.assertWaitFor(
-            "Setting component 'kr6_r700_2' to 'unconfigured' state.", timeout=5
+            f"Successful initialization of hardware '{ROBOT_MODEL}'", timeout=5
         )
+        proc_output.assertWaitFor(
+            f"Setting component '{ROBOT_MODEL}' to 'unconfigured' state.", timeout=5
+        )
+        proc_output.assertWaitFor(
+            f"Successful 'configure' of hardware '{ROBOT_MODEL}'", timeout=50
+        )
+        proc_output.assertWaitFor(f"Successful 'activate' of hardware '{ROBOT_MODEL}'", timeout=60)

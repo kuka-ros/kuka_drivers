@@ -15,8 +15,10 @@
 #ifndef KUKA_RSI_DRIVER__HARDWARE_INTERFACE_MXA_RSI_HPP_
 #define KUKA_RSI_DRIVER__HARDWARE_INTERFACE_MXA_RSI_HPP_
 
+#include <array>
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <memory>
 #include <string>
 #include <vector>
@@ -88,9 +90,15 @@ private:
   KUKA_RSI_DRIVER_LOCAL kuka::external::control::Status PrepareRsiStart(
     std::chrono::steady_clock::time_point deadline) override;
   KUKA_RSI_DRIVER_LOCAL const char * CheckActivationStatus(bool ready_to_reply) override;
-  KUKA_RSI_DRIVER_LOCAL void Read(const int64_t) override;
+  KUKA_RSI_DRIVER_LOCAL bool CheckJointCommandInterfaces(
+    const hardware_interface::ComponentInfo & joint) const override;
+  KUKA_RSI_DRIVER_LOCAL bool CheckJointStateInterfaces(
+    const hardware_interface::ComponentInfo & joint) const override;
+  KUKA_RSI_DRIVER_LOCAL void Read(const int64_t request_timeout) override;
   KUKA_RSI_DRIVER_LOCAL void RequestMotionStop();
   KUKA_RSI_DRIVER_LOCAL void CheckMotionStatus();
+
+  static constexpr std::size_t kImpedanceDof = 6;
 
   KUKA_RSI_DRIVER_LOCAL void CreateRobotInstance(
     const kuka::external::control::kss::Configuration &) override;
@@ -98,6 +106,10 @@ private:
   InitSequenceReport init_report_;
   std::mutex init_mtx_;
   std::condition_variable init_cv_;
+
+  std::array<std::size_t, kImpedanceDof> impedance_joint_indices_{};
+  bool impedance_control_enabled_{false};
+  bool external_axes_present_{false};
 
   bool verify_robot_model_ = false;
   std::atomic<bool> motion_fault_{false};

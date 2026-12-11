@@ -18,8 +18,10 @@
 #include <chrono>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "hardware_interface/system_interface.hpp"
@@ -30,6 +32,7 @@
 #include "kuka/external-control-sdk/kss/configuration.h"
 #include "kuka/external-control-sdk/kss/rsi/robot_interface.h"
 #include "kuka_drivers_core/control_mode.hpp"
+#include "kuka_drivers_core/hardware_event.hpp"
 #include "kuka_rsi_driver/robot_status_manager.hpp"
 #include "kuka_rsi_driver/visibility_control.h"
 
@@ -40,19 +43,19 @@ using RsiCycleTime = kuka::external::control::kss::CycleTime;
 namespace kuka_rsi_driver
 {
 
-class KukaRSIHardwareInterfaceBase : public hardware_interface::SystemInterface
+class KUKA_RSI_DRIVER_PUBLIC KukaRSIHardwareInterfaceBase
+: public hardware_interface::SystemInterface
 {
 public:
   RCLCPP_SHARED_PTR_DEFINITIONS(KukaRSIHardwareInterfaceBase)
 
-  explicit KUKA_RSI_DRIVER_PUBLIC KukaRSIHardwareInterfaceBase(const std::string & logger_name)
+  explicit KukaRSIHardwareInterfaceBase(const std::string & logger_name)
   : SystemInterface(), logger_(rclcpp::get_logger(logger_name))
   {
   }
 
-  virtual KUKA_RSI_DRIVER_PUBLIC ~KukaRSIHardwareInterfaceBase() = default;
+  virtual ~KukaRSIHardwareInterfaceBase() = default;
 
-  KUKA_RSI_DRIVER_PUBLIC
   CallbackReturn on_init(
     const hardware_interface::HardwareComponentInterfaceParams & params) override;
 
@@ -64,12 +67,10 @@ public:
   std::vector<hardware_interface::InterfaceDescription>
   export_unlisted_command_interface_descriptions() override;
 
-  KUKA_RSI_DRIVER_PUBLIC CallbackReturn on_cleanup(const rclcpp_lifecycle::State &) override;
+  CallbackReturn on_cleanup(const rclcpp_lifecycle::State &) override;
 
-  KUKA_RSI_DRIVER_PUBLIC
   return_type read(const rclcpp::Time &, const rclcpp::Duration &) override;
 
-  KUKA_RSI_DRIVER_PUBLIC
   return_type write(const rclcpp::Time &, const rclcpp::Duration &) override;
 
   KUKA_RSI_DRIVER_PUBLIC virtual void set_server_event(kuka_drivers_core::HardwareEvent);
@@ -77,13 +78,13 @@ public:
     kuka_drivers_core::ControlMode control_mode, RsiCycleTime cycle_time);
 
 protected:
-  KUKA_RSI_DRIVER_LOCAL bool SetupRobot(
+  bool SetupRobot(
     kuka::external::control::kss::Configuration & config,
     std::unique_ptr<kuka::external::control::EventHandler> event_handler,
     std::unique_ptr<kuka::external::control::kss::IEventHandlerExtension> extension,
     std::unique_ptr<kuka::external::control::kss::IStatusUpdateHandler> status_handler = nullptr);
 
-  virtual KUKA_RSI_DRIVER_LOCAL void Read(const int64_t request_timeout);
+  virtual void Read(const int64_t request_timeout);
 
   KUKA_RSI_DRIVER_LOCAL void Write();
   KUKA_RSI_DRIVER_LOCAL bool WriteCycle();
@@ -95,16 +96,13 @@ protected:
   KUKA_RSI_DRIVER_LOCAL bool CheckJointInterfaces(
     const hardware_interface::ComponentInfo & joint) const;
 
-  KUKA_RSI_DRIVER_LOCAL bool CheckJointCommandInterfaces(
-    const hardware_interface::ComponentInfo & joint) const;
+  virtual bool CheckJointCommandInterfaces(const hardware_interface::ComponentInfo & joint) const;
 
-  KUKA_RSI_DRIVER_LOCAL bool CheckJointStateInterfaces(
-    const hardware_interface::ComponentInfo & joint) const;
+  virtual bool CheckJointStateInterfaces(const hardware_interface::ComponentInfo & joint) const;
 
   KUKA_RSI_DRIVER_LOCAL void CopyGPIOStatesToCommands();
 
-  virtual KUKA_RSI_DRIVER_LOCAL void CreateRobotInstance(
-    const kuka::external::control::kss::Configuration &) = 0;
+  virtual void CreateRobotInstance(const kuka::external::control::kss::Configuration &) = 0;
 
   KUKA_RSI_DRIVER_LOCAL kuka::external::control::kss::GPIOConfiguration ParseGPIOConfig(
     const hardware_interface::InterfaceInfo & info);
@@ -155,7 +153,7 @@ protected:
     RsiCycleTime prev_cycle_time = RsiCycleTime::RSI_4MS;
   };
 
-  // Methods common for EKI and MXA version
+  // Methods shared by extended RSI plugins.
   KUKA_RSI_DRIVER_LOCAL CallbackReturn ActivateRsi(
     std::optional<std::chrono::steady_clock::time_point> deadline = std::nullopt);
   virtual KUKA_RSI_DRIVER_LOCAL kuka::external::control::Status PrepareRsiStart(

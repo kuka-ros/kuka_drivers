@@ -14,10 +14,13 @@
 
 
 import os
+import shlex
+import xml.etree.ElementTree as ET
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.logging import get_logger
 from launch.substitutions import (
     Command,
     FindExecutable,
@@ -25,6 +28,7 @@ from launch.substitutions import (
     PathJoinSubstitution,
 )
 from launch_ros.actions import LifecycleNode, Node
+from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 
 COMPOSED_TEMPLATE_XACRO = "robot_with_external_axis_template.urdf.xacro"
@@ -36,9 +40,17 @@ def _ros2_control_macro_file_from_family(robot_family):
     return f"kr_{robot_family}_ros2_control_macro.xacro"
 
 
-def launch_setup(context, *args, **kwargs):
+def _reject_legacy_eki(context):
+    if LaunchConfiguration("driver_version", default="rsi_only").perform(context) == "eki_rsi":
+        raise RuntimeError(
+            "EKI + RSI has moved to Kroshu. Use the launch files in kuka_eki_rsi_driver."
+        )
+
+
+def launch_setup(context):
     robot_model = LaunchConfiguration("robot_model")
     robot_family = LaunchConfiguration("robot_family")
+    robot_xacro_file = LaunchConfiguration("robot_xacro_file")
     use_external_axis = LaunchConfiguration("use_external_axis")
     kl_model = LaunchConfiguration("kl_model")
     kl_support_package = LaunchConfiguration("kl_support_package")
@@ -97,6 +109,7 @@ def launch_setup(context, *args, **kwargs):
 
     robot_model_value = robot_model.perform(context)
     robot_family_value = robot_family.perform(context)
+    robot_xacro_file_value = robot_xacro_file.perform(context)
     use_external_axis_value = use_external_axis.perform(context) == "true"
     kl_model_value = kl_model.perform(context)
     kl_support_package_value = kl_support_package.perform(context)
@@ -187,6 +200,9 @@ def launch_setup(context, *args, **kwargs):
         ]
         effective_robot_model = f"{robot_model_value}_with_{kl_model_value}"
 
+    if robot_xacro_file_value:
+        urdf_source = shlex.quote(robot_xacro_file_value)
+
     jtc_config_param = (
         "joint_trajectory_controller_config_6_axis_kl.yaml"
         if use_external_axis_value
@@ -265,10 +281,10 @@ def launch_setup(context, *args, **kwargs):
         xacro_arguments.extend(template_xacro_args)
 
     robot_description_content = Command(xacro_arguments, on_stderr="capture")
-    robot_description = {"robot_description": robot_description_content}
 
     # The driver config contains only parameters that can be changed after startup
-    driver_config = get_package_share_directory("kuka_rsi_driver") + "/config/driver_config.yaml"
+    packaged_config_dir = os.path.join(get_package_share_directory("kuka_rsi_driver"), "config")
+    driver_config = os.path.join(packaged_config_dir, "driver_config.yaml")
     config_dir_path = controller_config_dir.perform(context)
 
     def config_file(filename):
@@ -279,6 +295,58 @@ def launch_setup(context, *args, **kwargs):
         if driver_version.perform(context) == "rsi_only"
         else config_file("ros2_controller_config_extended.yaml")
     )
+    impedance_config_file = None
+    if (
+        driver_version.perform(context) == "mxa_rsi"
+        and robot_family_value == "lbr_iisy"
+        and not use_external_axis_value
+    ):
+        filename = "joint_impedance_controller_config.yaml"
+        requested_config = config_file(filename)
+        packaged_config = os.path.join(packaged_config_dir, filename)
+        logger = get_logger("kuka_rsi_driver")
+        # The packaged joint names are only suitable for a robot without a joint prefix.
+        if tf_prefix and os.path.realpath(requested_config) == os.path.realpath(packaged_config):
+            logger.warning(
+                f"Joint impedance disabled: provide {filename} with the joint prefix "
+                f"'{tf_prefix}' in controller_config_dir."
+            )
+        elif os.path.isfile(requested_config) and os.access(requested_config, os.R_OK):
+            impedance_config_file = requested_config
+        elif (
+            not tf_prefix
+            and os.path.isfile(packaged_config)
+            and os.access(packaged_config, os.R_OK)
+        ):
+            impedance_config_file = packaged_config
+            logger.warning(
+                f"Cannot read '{requested_config}'; using packaged impedance config "
+                f"'{packaged_config}'."
+            )
+        else:
+            logger.warning(
+                f"Joint impedance disabled: no readable impedance config at '{requested_config}' "
+                "and no compatible packaged config. Provide a config matching the robot's joints."
+            )
+    if impedance_config_file is not None:
+        robot_description_content = robot_description_content.perform(context)
+        hardware_elements = ET.fromstring(robot_description_content).findall(
+            "./ros2_control/hardware"
+        )
+        if not any(
+            hardware.findtext("plugin") == "kuka_rsi_driver::KukaMxaRsiHardwareInterface"
+            and hardware.findtext("param[@name='impedance_control_enabled']") == "true"
+            for hardware in hardware_elements
+        ):
+            get_logger("kuka_rsi_driver").warning(
+                "Joint impedance disabled: the robot description does not enable mxAutomation "
+                "RSI impedance."
+            )
+            impedance_config_file = None
+    mxa_impedance_enabled = impedance_config_file is not None
+    robot_description = {
+        "robot_description": ParameterValue(robot_description_content, value_type=str)
+    }
 
     control_node = Node(
         namespace=ns,
@@ -315,6 +383,7 @@ def launch_setup(context, *args, **kwargs):
                 "robot_models": [effective_robot_model],
                 "use_gpio": use_gpio,
                 "driver_version": driver_version,
+                "mxa_impedance_enabled": mxa_impedance_enabled,
             },
         ],
         prefix=prefix_cmd,
@@ -361,9 +430,14 @@ def launch_setup(context, *args, **kwargs):
     if use_gpio:
         controllers["gpio_controller"] = config_file("gpio_controller_config.yaml")
 
-    if driver_version.perform(context) in {"eki_rsi", "mxa_rsi"}:
+    if driver_version.perform(context) == "mxa_rsi":
         controllers["control_mode_handler"] = config_file("kuka_control_mode_handler_config.yaml")
         controllers["kss_message_handler"] = config_file("kuka_kss_message_handler_config.yaml")
+        controllers["kuka_brake_test_controller"] = config_file(
+            "kuka_brake_test_controller_config.yaml"
+        )
+    if mxa_impedance_enabled:
+        controllers["joint_group_impedance_controller"] = impedance_config_file
 
     if driver_version.perform(context) == "mxa_rsi":
         controllers["kuka_brake_test_controller"] = config_file(
@@ -422,6 +496,16 @@ def generate_launch_description():
     launch_arguments.append(DeclareLaunchArgument("robot_family", default_value="agilus"))
     launch_arguments.append(
         DeclareLaunchArgument(
+            "robot_xacro_file",
+            default_value="",
+            description=(
+                "Absolute path to a top-level robot description xacro. "
+                "When empty, the xacro is selected from robot_model and robot_family."
+            ),
+        )
+    )
+    launch_arguments.append(
+        DeclareLaunchArgument(
             "use_external_axis",
             default_value="false",
             choices=["true", "false"],
@@ -460,13 +544,16 @@ def generate_launch_description():
     launch_arguments.append(DeclareLaunchArgument("kl_prefix", default_value="rail_"))
     launch_arguments.append(DeclareLaunchArgument("mode", default_value="hardware"))
     launch_arguments.append(DeclareLaunchArgument("gpio_config", default_value=""))
-    launch_arguments.append(
-        DeclareLaunchArgument(
-            "driver_version",
-            default_value="rsi_only",
-            description="Select the driver version to use",
-            choices=["rsi_only", "eki_rsi", "mxa_rsi"],
-        )
+    launch_arguments.extend(
+        [
+            OpaqueFunction(function=_reject_legacy_eki),
+            DeclareLaunchArgument(
+                "driver_version",
+                default_value="rsi_only",
+                choices=["rsi_only", "mxa_rsi"],
+                description="Select the driver version to use",
+            ),
+        ]
     )
     launch_arguments.append(DeclareLaunchArgument("namespace", default_value=""))
     launch_arguments.append(DeclareLaunchArgument("client_ip", default_value="0.0.0.0"))
