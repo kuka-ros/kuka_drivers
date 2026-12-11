@@ -69,7 +69,8 @@ status interfaces continue updating while inactive. Restart RSI through activati
 
 The cyclic receive timeout defaults to three times the driver's RSI cycle time:
 12 ms for a 4 ms cycle or 36 ms for a 12 ms cycle. Override it with the optional
-`read_timeout_ms` hardware parameter in the URDF `<ros2_control><hardware>` block,
+`read_timeout_ms` xacro/launch argument (also supported with an external axis), or
+set the hardware parameter directly in the URDF `<ros2_control><hardware>` block,
 for example `<param name="read_timeout_ms">20</param>`. It must be a positive 32-bit
 integer in milliseconds; zero (an unbounded receive) and invalid values are rejected
 during initialization. This does not change the first-packet activation waits
@@ -313,6 +314,7 @@ On successful activation the brakes of the robot will be released and external c
 Both launch files support the following arguments:
 
 - `client_port`: port of the client machine (default: 59152)
+- `read_timeout_ms`: Optional positive integer overriding the cyclic RSI receive timeout in milliseconds. Empty by default, using three RSI cycles (12 ms for a 4 ms cycle or 36 ms for a 12 ms cycle). 
 - `controller_ip`: The IP address of the KUKA Line Interface (KLI) - not used for `rsi_only` setup
 - `mxa_client_port`: port of the client machine where mxAutomation packets are received (default: 1337)
 - `robot_model` and `robot_family`: defines which robot to use. The available options for the valid model and family combinations can be found in the [readme](https://github.com/kuka-ros/kuka_robot_descriptions?tab=readme-ov-file#what-is-verified) of the `kuka_robot_descriptions` repository.
