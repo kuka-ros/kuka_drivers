@@ -382,6 +382,10 @@ return_type KukaMxaRsiHardwareInterface::read(
 {
   if (mxa_disconnected_)
   {
+    std::lock_guard<std::mutex> lk(event_state_.event_mutex);
+    set_state(
+      interface_prefix_ + hardware_interface::STATE_PREFIX + "/" + hardware_interface::SERVER_STATE,
+      static_cast<double>(event_state_.last_event));
     return return_type::ERROR;
   }
 

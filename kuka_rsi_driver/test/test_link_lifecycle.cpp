@@ -518,6 +518,25 @@ TEST_F(LinkLifecycle, MxaDisconnectBeforeWriteErrorsWithoutSending)
   EXPECT_EQ(link->destroyed, 1);
 }
 
+TEST_F(LinkLifecycle, MxaDisconnectAfterRsiTimeoutExportsPendingHardwareError)
+{
+  ASSERT_EQ(component->activate().id(), State::PRIMARY_STATE_ACTIVE);
+  link->receive_result = ReturnCode::TIMEOUT;
+  ASSERT_EQ(Read(), return_type::OK);
+  const auto error_event = static_cast<double>(kuka_drivers_core::HardwareEvent::ERROR);
+  ASSERT_NE(hardware->get_state("test_robot/state/server_state"), error_event);
+  const auto receives = link->receives;
+  const auto sends = link->sends;
+
+  hardware->robot->extension->OnDisconnected();
+  EXPECT_EQ(Read(), return_type::ERROR);
+  EXPECT_EQ(hardware->get_state("test_robot/state/server_state"), error_event);
+  EXPECT_EQ(component->get_lifecycle_id(), State::PRIMARY_STATE_UNCONFIGURED);
+  EXPECT_EQ(link->receives, receives);
+  EXPECT_EQ(link->sends, sends);
+  EXPECT_EQ(link->destroyed, 1);
+}
+
 TEST_F(LinkLifecycle, MxaDisconnectDuringRsiTimeoutTakesPriority)
 {
   ASSERT_EQ(component->activate().id(), State::PRIMARY_STATE_ACTIVE);
