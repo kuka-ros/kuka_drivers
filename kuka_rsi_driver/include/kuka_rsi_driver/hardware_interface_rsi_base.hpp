@@ -99,6 +99,7 @@ protected:
   KUKA_RSI_DRIVER_LOCAL void CopyGPIOStatesToCommands();
 
   virtual void CreateRobotInstance(const kuka::external::control::kss::Configuration &) = 0;
+  KUKA_RSI_DRIVER_LOCAL bool PrepareRsiSession();
 
   KUKA_RSI_DRIVER_LOCAL kuka::external::control::kss::GPIOConfiguration ParseGPIOConfig(
     const hardware_interface::InterfaceInfo & info);

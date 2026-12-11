@@ -12,13 +12,20 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
 #include <chrono>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <utility>
 
 #include "gtest/gtest.h"
 #include "hardware_interface/hardware_component.hpp"
+#include "kuka/external-control-sdk/utils/os-core-udp-communication/socket.h"
 #include "kuka_drivers_core/hardware_interface_types.hpp"
 #include "kuka_rsi_driver/hardware_interface_mxa_rsi.hpp"
 #include "kuka_rsi_driver/hardware_interface_rsi_only.hpp"
@@ -29,6 +36,36 @@ using kuka::external::control::ReturnCode;
 using kuka::external::control::Status;
 using lifecycle_msgs::msg::State;
 namespace kss = kuka::external::control::kss;
+
+int GetEphemeralUdpPort()
+{
+  const int fd = socket(AF_INET, SOCK_DGRAM, 0);
+  if (fd < 0)
+  {
+    return 0;
+  }
+
+  sockaddr_in address{};
+  address.sin_family = AF_INET;
+  address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  address.sin_port = 0;
+  if (bind(fd, reinterpret_cast<sockaddr *>(&address), sizeof(address)) < 0)
+  {
+    close(fd);
+    return 0;
+  }
+
+  socklen_t address_length = sizeof(address);
+  if (getsockname(fd, reinterpret_cast<sockaddr *>(&address), &address_length) < 0)
+  {
+    close(fd);
+    return 0;
+  }
+
+  const int port = ntohs(address.sin_port);
+  close(fd);
+  return port;
+}
 
 struct LinkState
 {
@@ -43,9 +80,12 @@ struct LinkState
   int turn_ons = 0;
   int turn_offs = 0;
   int destroyed = 0;
+  int client_port = 0;
   std::chrono::milliseconds last_receive_timeout{0};
   bool disconnect_during_receive = false;
   bool report_drives_powered_on = true;
+  bool probe_queued_request_after_start = false;
+  bool queued_request_received_at_start = false;
 };
 
 class FakeRobot : public kss::rsi::Robot
@@ -66,6 +106,10 @@ public:
 
   Status Setup() override
   {
+    if (!endpoint_.Setup(config_.client_ip, config_.client_port))
+    {
+      return {ReturnCode::ERROR, "injected endpoint setup failure"};
+    }
     if (extension)
     {
       extension->OnConnected(kss::InitializationData{});
@@ -96,7 +140,19 @@ public:
   Status SetCycleTime(kss::CycleTime) override { return {ReturnCode::OK}; }
   Status StartControlling(kuka::external::control::ControlMode) override
   {
+    if (link_->probe_queued_request_after_start)
+    {
+      link_->probe_queued_request_after_start = false;
+      const auto request_active = endpoint_.IsRequestActive();
+      const auto request_queued = endpoint_.ReceiveOrTimeout(std::chrono::milliseconds(1));
+      link_->queued_request_received_at_start = request_active || request_queued;
+    }
     return {link_->start_result, "injected start result"};
+  }
+
+  bool ReceivePendingRequest()
+  {
+    return endpoint_.ReceiveOrTimeout(std::chrono::milliseconds(100));
   }
 
   Status ReceiveMotionState(std::chrono::milliseconds timeout) override
@@ -205,6 +261,8 @@ protected:
     auto impl = std::make_unique<TestHardware>();
     hardware = impl.get();
     link = hardware->link;
+    link->client_port = GetEphemeralUdpPort();
+    ASSERT_GT(link->client_port, 0);
     component = std::make_unique<hardware_interface::HardwareComponent>(std::move(impl));
 
     hardware_interface::HardwareComponentParams params{};
@@ -216,7 +274,7 @@ protected:
     params.hardware_info.hardware_parameters = {
       {"controller_ip", "127.0.0.1"},
       {"client_ip", "127.0.0.1"},
-      {"client_port", "49152"},
+      {"client_port", std::to_string(link->client_port)},
       {"mxa_client_port", "49153"}};
     if (!read_timeout_ms.empty())
     {
@@ -365,6 +423,28 @@ TEST_F(LinkLifecycle, InitialSendFailureDoesNotActivate)
   EXPECT_EQ(link->destroyed, 0);
   EXPECT_GT(link->cancels, 0);
   EXPECT_EQ(link->turn_offs, 0);
+}
+
+TEST_F(LinkLifecycle, ActivationDrainsQueuedRsiRequestsBeforeStarting)
+{
+  os::core::udp::communication::Socket sender;
+  ASSERT_GE(sender.Map(), 0);
+  const uint8_t stale_packet = 'x';
+  ASSERT_EQ(
+    sender.SendTo(
+      os::core::udp::communication::SocketAddress("127.0.0.1", link->client_port), &stale_packet,
+      sizeof(stale_packet)),
+    sizeof(stale_packet));
+  ASSERT_EQ(
+    sender.SendTo(
+      os::core::udp::communication::SocketAddress("127.0.0.1", link->client_port), &stale_packet,
+      sizeof(stale_packet)),
+    sizeof(stale_packet));
+  ASSERT_TRUE(hardware->robot->ReceivePendingRequest());
+  link->probe_queued_request_after_start = true;
+
+  EXPECT_EQ(component->activate().id(), State::PRIMARY_STATE_ACTIVE);
+  EXPECT_FALSE(link->queued_request_received_at_start);
 }
 
 TEST_F(LinkLifecycle, ActivationStartFailureCancelsAndTurnsOffDrivesEnabledByActivation)

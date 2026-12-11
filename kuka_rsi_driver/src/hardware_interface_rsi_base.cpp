@@ -277,6 +277,18 @@ void KukaRSIHardwareInterfaceBase::CleanupFailedActivation(
   }
 }
 
+bool KukaRSIHardwareInterfaceBase::PrepareRsiSession()
+{
+  const auto status = robot_ptr_->PrepareRsiSession(
+    std::chrono::steady_clock::now() + KukaRSIHardwareInterfaceBase::INIT_WAIT_DURATION);
+  if (status.return_code != kuka::external::control::ReturnCode::OK)
+  {
+    RCLCPP_ERROR(logger_, "Preparing RSI session failed: %s", status.message);
+    return false;
+  }
+  return true;
+}
+
 return_type KukaRSIHardwareInterfaceBase::read(const rclcpp::Time &, const rclcpp::Duration &)
 {
   {
@@ -713,6 +725,12 @@ CallbackReturn KukaRSIHardwareInterfaceBase::extended_activation(const rclcpp_li
     interface_prefix_ + hardware_interface::CONFIG_PREFIX + "/" + hardware_interface::CONTROL_MODE);
   const auto control_mode =
     static_cast<kuka::external::control::ControlMode>(hw_control_mode_command);
+
+  if (!PrepareRsiSession())
+  {
+    CleanupFailedActivation(false, drives_turned_on_by_activation);
+    return CallbackReturn::FAILURE;
+  }
 
   kuka::external::control::Status control_status = robot_ptr_->StartControlling(control_mode);
   if (control_status.return_code == kuka::external::control::ReturnCode::ERROR)
