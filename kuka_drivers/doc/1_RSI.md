@@ -369,11 +369,7 @@ ros2 lifecycle set robot_manager activate
 
 ## External axes configuration
 
-<<<<<<< HEAD
-Both iiQKA.OS2 and the RSI option package support adding external axes to the robot. The controller-side configuration for a single linear axis is provided in the [RSI context](https://github.com/kuka-ros/kuka_external_control_sdk/blob/master/kuka_external_control_sdk_iiqka2/krc_setup/iiqka_os2/Config/RobotSensorInterface/Context/rsi_ext_axis_example.rsix) and [Ethernet configuration](https://github.com/kuka-ros/kuka_external_control_sdk/blob/master/kuka_external_control_sdk_iiqka2/krc_setup/iiqka_os2/Config/RobotSensorInterface/Ethernet%20configuration/rsi_ext_axis_ethernet.xml). The [external-axis documentation](https://github.com/kuka-ros/kuka_robot_descriptions/blob/humble/README.md#external-axis-support) describes client-side robot composition.
-=======
 Both iiQKA.OS2 and the RSI option package support adding external axes to the robot. The controller-side configuration for a single linear axis is provided in the [RSI context](https://github.com/kuka-ros/kuka_external_control_sdk/blob/master/kuka_external_control_sdk_iiqka2/krc_setup/iiqka_os2/Config/RobotSensorInterface/external_axis/rsi_joint_pos.rsix) and [Ethernet configuration](https://github.com/kuka-ros/kuka_external_control_sdk/blob/master/kuka_external_control_sdk_iiqka2/krc_setup/iiqka_os2/Config/RobotSensorInterface/external_axis/rsi_ext_axis_ethernet.xml). This example, together with the structure and documentation, should help users implement their own external-axis configurations.
->>>>>>> a363dea (Update RSI documentation with corrected file paths for GPIO and external axis configurations (#33))
 
 ### Controller-side configuration
 
