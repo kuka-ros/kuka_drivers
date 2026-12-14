@@ -88,11 +88,10 @@ Generally, only a few constraints are imposed on naming the I/Os:
 
 Example GPIO configuration files are available in the `kuka_external_control_sdk/krc_setup` directory:
 
-- RSI context: `iiqka_os2/RobotSensorInterface/Context/rsi_gpio_joint_pos.rsix`
-- Ethernet config: `iiqka_os2/RobotSensorInterface/Ethernet_configuration/rsi_gpio_ethernet.xml`
-- Example program: `iiqka_os2/Program/RSI/rsi_gpio_example.src`
+- RSI context: `iiqka_os2/Config/RobotSensorInterface/gpio/rsi_joint_pos.rsix`
+- Ethernet config: `iiqka_os2/Config/RobotSensorInterface/gpio/rsi_gpio_ethernet.xml`
 
-**RSI context file (`rsi_gpio_joint_pos.rsix`):**
+**RSI context file (`rsi_joint_pos.rsix`):**
 - Provides an example of how to set up the different I/Os. For detailed instructions, refer to the RSI manual on KUKA Xpert.
 - The file can be edited via iiQWorks.App Builder
 - All I/Os should be connected to the inputs or outputs of the Ethernet RSI object.
@@ -386,13 +385,13 @@ ros2 lifecycle set robot_manager activate
 
 ## External axes configuration
 
-Both iiQKA.OS2 and the RSI option package support adding external axes to the robot. The controller-side configuration for a single linear axis is provided in the [RSI context](https://github.com/kuka-ros/kuka_external_control_sdk/blob/master/kuka_external_control_sdk_iiqka2/krc_setup/iiqka_os2/Config/RobotSensorInterface/Context/rsi_ext_axis_example.rsix) and [Ethernet configuration](https://github.com/kuka-ros/kuka_external_control_sdk/blob/master/kuka_external_control_sdk_iiqka2/krc_setup/iiqka_os2/Config/RobotSensorInterface/Ethernet%20configuration/rsi_ext_axis_ethernet.xml). This example, together with the structure and documentation, should help users implement their own external-axis configurations.
+Both iiQKA.OS2 and the RSI option package support adding external axes to the robot. The controller-side configuration for a single linear axis is provided in the [RSI context](https://github.com/kuka-ros/kuka_external_control_sdk/blob/master/kuka_external_control_sdk_iiqka2/krc_setup/iiqka_os2/Config/RobotSensorInterface/external_axis/rsi_joint_pos.rsix) and [Ethernet configuration](https://github.com/kuka-ros/kuka_external_control_sdk/blob/master/kuka_external_control_sdk_iiqka2/krc_setup/iiqka_os2/Config/RobotSensorInterface/external_axis/rsi_ext_axis_ethernet.xml). This example, together with the structure and documentation, should help users implement their own external-axis configurations.
 
 ### Controller-side configuration
 
 #### Context
 
-The `Config/User/Common/SensorInterface/rsi_ext_axis_example.rsix` contains an example setup with one linear external axis.
+The `iiqka_os2/Config/RobotSensorInterface/external_axis/rsi_joint_pos.rsix` file contains an example setup with one linear external axis.
 
 Compared to the original context the following changes were required:
 
@@ -408,7 +407,7 @@ To create a new custom context:
 
 #### Ethernet configuration
 
-The configuration file referenced by the Ethernet object must also be updated. See the example in: `Config/User/Common/SensorInterface/rsi_ext_axis_ethernet.xml`.
+The configuration file referenced by the Ethernet object must also be updated. See the example in: `iiqka_os2/Config/RobotSensorInterface/external_axis/rsi_ext_axis_ethernet.xml`.
 
 The only difference from the original configuration is an additional line in the `RECEIVE` block:
 
