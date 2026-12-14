@@ -73,11 +73,6 @@ public:
   KUKA_RSI_DRIVER_PUBLIC
   return_type read(const rclcpp::Time &, const rclcpp::Duration &) override;
 
-  KUKA_RSI_DRIVER_PUBLIC
-  return_type write(const rclcpp::Time &, const rclcpp::Duration &) override;
-
-  KUKA_RSI_DRIVER_PUBLIC void mxa_disconnected();
-
   KUKA_RSI_DRIVER_PUBLIC void mxa_init(const InitializationData &);
 
 private:
@@ -103,8 +98,6 @@ private:
   bool external_axes_present_{false};
 
   bool verify_robot_model_;
-  std::atomic<bool> mxa_disconnected_{false};
-
   bool previous_brake_test_request_ = false;
 };
 }  // namespace kuka_rsi_driver

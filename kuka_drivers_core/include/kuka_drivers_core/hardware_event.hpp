@@ -29,8 +29,7 @@ enum class HardwareEvent : std::uint8_t
   CONTROL_STARTED = 3,
   CONTROL_STOPPED = 4,
   CONTROL_MODE_SWITCH = 5,
-  ERROR = 6,
-  MXA_DISCONNECTED = 7
+  ERROR = 6
 };
 
 }  // namespace kuka_drivers_core

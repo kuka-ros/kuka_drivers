@@ -82,7 +82,6 @@ struct LinkState
   int destroyed = 0;
   int client_port = 0;
   std::chrono::milliseconds last_receive_timeout{0};
-  bool disconnect_during_receive = false;
   bool report_drives_powered_on = true;
   bool probe_queued_request_after_start = false;
   bool queued_request_received_at_start = false;
@@ -159,10 +158,6 @@ public:
   {
     ++link_->receives;
     link_->last_receive_timeout = timeout;
-    if (link_->disconnect_during_receive)
-    {
-      extension->OnDisconnected();
-    }
     return {link_->receive_result, "injected receive result"};
   }
 
@@ -494,79 +489,17 @@ TEST_F(LinkLifecycle, DrivePowerOnTimeoutRequestsDrivesOff)
   EXPECT_FALSE(hardware->robot->status.drives_powered_);
 }
 
-TEST_F(LinkLifecycle, MxaDisconnectWhileInactiveRequiresCleanupBeforeReconnect)
+TEST_F(LinkLifecycle, MxaDisconnectNotificationDoesNotChangeHardwareLifecycle)
 {
+  ASSERT_EQ(component->activate().id(), State::PRIMARY_STATE_ACTIVE);
+  ASSERT_EQ(Read(), return_type::OK);
+  const auto sends = link->sends;
   hardware->robot->extension->OnDisconnected();
-  hardware->robot->extension->OnConnected(kss::InitializationData{});
   EXPECT_EQ(Read(), return_type::OK);
   EXPECT_EQ(Write(), return_type::OK);
-  EXPECT_EQ(
-    hardware->get_state("test_robot/state/server_state"),
-    static_cast<double>(kuka_drivers_core::HardwareEvent::MXA_DISCONNECTED));
-  EXPECT_EQ(component->get_lifecycle_id(), State::PRIMARY_STATE_INACTIVE);
+  EXPECT_EQ(component->get_lifecycle_id(), State::PRIMARY_STATE_ACTIVE);
+  EXPECT_GT(link->sends, sends);
   EXPECT_EQ(link->destroyed, 0);
-  EXPECT_EQ(component->activate().id(), State::PRIMARY_STATE_INACTIVE);
-  ASSERT_EQ(component->cleanup().id(), State::PRIMARY_STATE_UNCONFIGURED);
-  EXPECT_EQ(link->destroyed, 1);
-  ASSERT_EQ(component->configure().id(), State::PRIMARY_STATE_INACTIVE);
-  EXPECT_EQ(Read(), return_type::OK);
-  EXPECT_EQ(component->activate().id(), State::PRIMARY_STATE_ACTIVE);
-}
-
-TEST_F(LinkLifecycle, MxaDisconnectBeforeWriteRequestsDeactivationWithoutSending)
-{
-  ASSERT_EQ(component->activate().id(), State::PRIMARY_STATE_ACTIVE);
-  ASSERT_EQ(Read(), return_type::OK);
-  const auto sends = link->sends;
-  hardware->robot->extension->OnDisconnected();
-  EXPECT_EQ(Write(), return_type::DEACTIVATE);
   EXPECT_EQ(component->deactivate().id(), State::PRIMARY_STATE_INACTIVE);
-  EXPECT_EQ(link->sends, sends);
-  EXPECT_EQ(link->destroyed, 0);
-  EXPECT_EQ(Read(), return_type::OK);
-  EXPECT_EQ(
-    hardware->get_state("test_robot/state/server_state"),
-    static_cast<double>(kuka_drivers_core::HardwareEvent::MXA_DISCONNECTED));
-  EXPECT_EQ(component->cleanup().id(), State::PRIMARY_STATE_UNCONFIGURED);
-  EXPECT_EQ(link->destroyed, 1);
-}
-
-TEST_F(LinkLifecycle, MxaDisconnectAfterRsiTimeoutExportsDisconnectEvent)
-{
-  ASSERT_EQ(component->activate().id(), State::PRIMARY_STATE_ACTIVE);
-  link->receive_result = ReturnCode::TIMEOUT;
-  ASSERT_EQ(Read(), return_type::OK);
-  const auto error_event = static_cast<double>(kuka_drivers_core::HardwareEvent::ERROR);
-  ASSERT_NE(hardware->get_state("test_robot/state/server_state"), error_event);
-  const auto receives = link->receives;
-  const auto sends = link->sends;
-
-  hardware->robot->extension->OnDisconnected();
-  EXPECT_EQ(Read(), return_type::OK);
-  EXPECT_EQ(
-    hardware->get_state("test_robot/state/server_state"),
-    static_cast<double>(kuka_drivers_core::HardwareEvent::MXA_DISCONNECTED));
-  EXPECT_EQ(Write(), return_type::DEACTIVATE);
-  EXPECT_EQ(component->deactivate().id(), State::PRIMARY_STATE_INACTIVE);
-  EXPECT_EQ(link->receives, receives);
-  EXPECT_EQ(link->sends, sends);
-  EXPECT_EQ(component->cleanup().id(), State::PRIMARY_STATE_UNCONFIGURED);
-  EXPECT_EQ(link->destroyed, 1);
-}
-
-TEST_F(LinkLifecycle, MxaDisconnectDuringRsiTimeoutTakesPriority)
-{
-  ASSERT_EQ(component->activate().id(), State::PRIMARY_STATE_ACTIVE);
-  link->receive_result = ReturnCode::TIMEOUT;
-  link->disconnect_during_receive = true;
-  EXPECT_EQ(Read(), return_type::OK);
-  EXPECT_EQ(Write(), return_type::DEACTIVATE);
-  EXPECT_EQ(component->deactivate().id(), State::PRIMARY_STATE_INACTIVE);
-  EXPECT_EQ(Read(), return_type::OK);
-  EXPECT_EQ(
-    hardware->get_state("test_robot/state/server_state"),
-    static_cast<double>(kuka_drivers_core::HardwareEvent::MXA_DISCONNECTED));
-  EXPECT_EQ(component->cleanup().id(), State::PRIMARY_STATE_UNCONFIGURED);
-  EXPECT_EQ(link->destroyed, 1);
 }
 }  // namespace

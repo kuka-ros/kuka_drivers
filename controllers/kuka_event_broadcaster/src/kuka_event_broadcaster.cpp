@@ -140,8 +140,7 @@ controller_interface::return_type EventBroadcaster::update(
     // Reset on CONTROL_STOPPED or ERROR
     else if (
       current_event == static_cast<uint8_t>(kuka_drivers_core::HardwareEvent::CONTROL_STOPPED) ||
-      current_event == static_cast<uint8_t>(kuka_drivers_core::HardwareEvent::ERROR) ||
-      current_event == static_cast<uint8_t>(kuka_drivers_core::HardwareEvent::MXA_DISCONNECTED))
+      current_event == static_cast<uint8_t>(kuka_drivers_core::HardwareEvent::ERROR))
     {
       control_active_[i] = false;
       interpolation_count_ = 0;
