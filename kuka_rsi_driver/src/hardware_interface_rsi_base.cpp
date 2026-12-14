@@ -13,9 +13,9 @@
 // limitations under the License.
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <limits>
-#include <stdexcept>
 #include <vector>
 
 #include "hardware_interface/types/hardware_interface_type_values.hpp"
@@ -36,6 +36,22 @@ CallbackReturn KukaRSIHardwareInterfaceBase::on_init(
   if (hardware_interface::SystemInterface::on_init(params) != CallbackReturn::SUCCESS)
   {
     return CallbackReturn::ERROR;
+  }
+
+  const auto timeout_param = info_.hardware_parameters.find("read_timeout_ms");
+  if (timeout_param != info_.hardware_parameters.end())
+  {
+    const auto & value = timeout_param->second;
+    int timeout_ms = 0;
+    const auto [end, error] =
+      std::from_chars(value.data(), value.data() + value.size(), timeout_ms);
+    if (error != std::errc{} || end != value.data() + value.size() || timeout_ms <= 0)
+    {
+      RCLCPP_ERROR(
+        logger_, "read_timeout_ms must be a positive 32-bit integer, got '%s'", value.c_str());
+      return CallbackReturn::ERROR;
+    }
+    read_timeout_ms_ = timeout_ms;
   }
 
   for (const auto & joint : info_.joints)
@@ -193,7 +209,84 @@ KukaRSIHardwareInterfaceBase::export_unlisted_command_interface_descriptions()
 CallbackReturn KukaRSIHardwareInterfaceBase::on_cleanup(const rclcpp_lifecycle::State &)
 {
   robot_ptr_.reset();
+  runtime_state_.is_active = false;
+  runtime_state_.msg_received = false;
+  runtime_state_.rsi_stop_requested = false;
   return CallbackReturn::SUCCESS;
+}
+
+CallbackReturn KukaRSIHardwareInterfaceBase::on_error(const rclcpp_lifecycle::State & state)
+{
+  return on_cleanup(state);
+}
+
+void KukaRSIHardwareInterfaceBase::CleanupFailedActivation(
+  bool cancel_rsi_program, bool turn_off_drives)
+{
+  if (cancel_rsi_program)
+  {
+    const auto reset_status = robot_ptr_->ResetControlSignal();
+    if (reset_status.return_code != kuka::external::control::ReturnCode::OK)
+    {
+      RCLCPP_WARN(logger_, "Failed to reset control signal after activation failure.");
+    }
+
+    const auto cancel_status = robot_ptr_->CancelRsiProgram();
+    if (cancel_status.return_code != kuka::external::control::ReturnCode::OK)
+    {
+      RCLCPP_WARN(
+        logger_, "Failed to cancel RSI program after activation failure: %s",
+        cancel_status.message);
+    }
+  }
+
+  runtime_state_.is_active = false;
+  runtime_state_.msg_received = false;
+  runtime_state_.rsi_stop_requested = false;
+  control_state_.prev_control_mode = kuka_drivers_core::ControlMode::CONTROL_MODE_UNSPECIFIED;
+  diagnostics_state_.interpolation_count_initialized = false;
+
+  if (!turn_off_drives)
+  {
+    return;
+  }
+
+  const auto turn_off_status = robot_ptr_->TurnOffDrives();
+  if (turn_off_status.return_code == kuka::external::control::ReturnCode::ERROR)
+  {
+    RCLCPP_ERROR(
+      logger_, "Failed to turn off drives after activation failure: %s", turn_off_status.message);
+    return;
+  }
+
+  control_state_.status_manager.UpdateStateInterfaces(
+    *this, unlisted_state_interfaces_, interface_prefix_);
+  const auto start_time = std::chrono::steady_clock::now();
+  while (control_state_.status_manager.DrivesPowered())
+  {
+    if (
+      std::chrono::steady_clock::now() - start_time >
+      KukaRSIHardwareInterfaceBase::DRIVES_POWERED_TIMEOUT)
+    {
+      RCLCPP_ERROR(logger_, "Timed out waiting for drives to power off after activation failure.");
+      break;
+    }
+    control_state_.status_manager.UpdateStateInterfaces(
+      *this, unlisted_state_interfaces_, interface_prefix_);
+    std::this_thread::sleep_for(KukaRSIHardwareInterfaceBase::DRIVES_POWERED_CHECK_INTERVAL);
+  }
+}
+
+bool KukaRSIHardwareInterfaceBase::PrepareRsiSession()
+{
+  const auto status = robot_ptr_->PrepareRsiSession(
+    std::chrono::steady_clock::now() + KukaRSIHardwareInterfaceBase::INIT_WAIT_DURATION);
+  if (status.return_code != kuka::external::control::ReturnCode::OK)
+  {
+    RCLCPP_ERROR(logger_, "Preparing RSI session failed: %s", status.message);
+    return false;
+  }
+  return true;
 }
 
 return_type KukaRSIHardwareInterfaceBase::read(const rclcpp::Time &, const rclcpp::Duration &)
@@ -209,15 +302,31 @@ return_type KukaRSIHardwareInterfaceBase::read(const rclcpp::Time &, const rclcp
   // Add short sleep to avoid RT thread eating CPU
   if (!runtime_state_.is_active)
   {
+    // TODO(Svastits): remove this for lyrical, where controller_manager log spamming is fixed
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    return return_type::OK;
+  }
+  if (runtime_state_.rsi_stop_requested)
+  {
     return return_type::OK;
   }
 
-  Read(READ_TIMEOUT_MS);
+  const int cycle_time_ms = control_state_.prev_cycle_time == RsiCycleTime::RSI_12MS ? 12 : 4;
+  Read(read_timeout_ms_.value_or(3 * cycle_time_ms));
   return return_type::OK;
 }
 
 return_type KukaRSIHardwareInterfaceBase::write(const rclcpp::Time &, const rclcpp::Duration &)
 {
+  if (!runtime_state_.is_active)
+  {
+    return return_type::OK;
+  }
+  if (runtime_state_.rsi_stop_requested)
+  {
+    return return_type::DEACTIVATE;
+  }
+
   // If control is not started or a request is missed, do not send back anything
   if (!runtime_state_.msg_received)
   {
@@ -257,9 +366,7 @@ return_type KukaRSIHardwareInterfaceBase::write(const rclcpp::Time &, const rclc
     diagnostics_state_.last_interpolation_count_command = current_count;
   }
 
-  Write();
-
-  return return_type::OK;
+  return Write() ? return_type::OK : return_type::DEACTIVATE;
 }
 
 bool KukaRSIHardwareInterfaceBase::SetupRobot(
@@ -424,6 +531,7 @@ void KukaRSIHardwareInterfaceBase::Read(const int64_t request_timeout)
   }
   else
   {
+    runtime_state_.rsi_stop_requested = true;
     RCLCPP_ERROR(
       logger_, "Failed to receive RSI motion state while listening on %s:%s: %s",
       info_.hardware_parameters.at("client_ip").c_str(),
@@ -563,6 +671,9 @@ kuka::external::control::kss::GPIOConfiguration KukaRSIHardwareInterfaceBase::Pa
 
 CallbackReturn KukaRSIHardwareInterfaceBase::extended_activation(const rclcpp_lifecycle::State &)
 {
+  runtime_state_.rsi_stop_requested = false;
+  runtime_state_.is_active = false;
+  runtime_state_.msg_received = false;
   ResetDiagnostics();
 
   // The status arrives on the mxA thread; read() may not have copied it yet.
@@ -581,10 +692,18 @@ CallbackReturn KukaRSIHardwareInterfaceBase::extended_activation(const rclcpp_li
     return CallbackReturn::FAILURE;
   }
 
+  bool drives_turned_on_by_activation = false;
   if (!control_state_.status_manager.DrivesPowered())
   {
     RCLCPP_INFO(logger_, "Turning on drives");
-    robot_ptr_->TurnOnDrives();
+    drives_turned_on_by_activation = true;
+    const auto turn_on_status = robot_ptr_->TurnOnDrives();
+    if (turn_on_status.return_code == kuka::external::control::ReturnCode::ERROR)
+    {
+      RCLCPP_ERROR(logger_, "Turning on drives failed: %s", turn_on_status.message);
+      CleanupFailedActivation(false, drives_turned_on_by_activation);
+      return CallbackReturn::FAILURE;
+    }
 
     // Wait for drives to be powered up
     auto start_time = std::chrono::steady_clock::now();
@@ -595,6 +714,7 @@ CallbackReturn KukaRSIHardwareInterfaceBase::extended_activation(const rclcpp_li
         KukaRSIHardwareInterfaceBase::DRIVES_POWERED_TIMEOUT)
       {
         RCLCPP_ERROR(logger_, "Timeout waiting for drives to power on. Check robot state.");
+        CleanupFailedActivation(false, drives_turned_on_by_activation);
         return CallbackReturn::FAILURE;
       }
       control_state_.status_manager.UpdateStateInterfaces(
@@ -612,10 +732,17 @@ CallbackReturn KukaRSIHardwareInterfaceBase::extended_activation(const rclcpp_li
   const auto control_mode =
     static_cast<kuka::external::control::ControlMode>(hw_control_mode_command);
 
+  if (!PrepareRsiSession())
+  {
+    CleanupFailedActivation(false, drives_turned_on_by_activation);
+    return CallbackReturn::FAILURE;
+  }
+
   kuka::external::control::Status control_status = robot_ptr_->StartControlling(control_mode);
   if (control_status.return_code == kuka::external::control::ReturnCode::ERROR)
   {
     RCLCPP_ERROR(logger_, "Starting external control failed: %s", control_status.message);
+    CleanupFailedActivation(true, drives_turned_on_by_activation);
     return CallbackReturn::FAILURE;
   }
 
@@ -624,14 +751,14 @@ CallbackReturn KukaRSIHardwareInterfaceBase::extended_activation(const rclcpp_li
 
   // We must first receive the initial position of the robot
   // We set a longer timeout, since the first message might not arrive all that fast
-  Read(5 * READ_TIMEOUT_MS);
+  Read(ACTIVATION_READ_TIMEOUT_MS);
   if (!runtime_state_.msg_received)
   {
     RCLCPP_ERROR(
       logger_,
       "Activation failed because no RSI motion state was received. Check client IP/port and the "
       "RSI configuration on the controller.");
-    robot_ptr_->CancelRsiProgram();
+    CleanupFailedActivation(true, drives_turned_on_by_activation);
     return CallbackReturn::FAILURE;
   }
 
@@ -652,7 +779,11 @@ CallbackReturn KukaRSIHardwareInterfaceBase::extended_activation(const rclcpp_li
     }
   }
   CopyGPIOStatesToCommands();
-  Write();
+  if (!Write())
+  {
+    CleanupFailedActivation(true, drives_turned_on_by_activation);
+    return CallbackReturn::FAILURE;
+  }
 
   runtime_state_.msg_received = false;
   runtime_state_.is_active = true;
@@ -719,7 +850,7 @@ CallbackReturn KukaRSIHardwareInterfaceBase::extended_deactivation(const rclcpp_
   return CallbackReturn::SUCCESS;
 }
 
-void KukaRSIHardwareInterfaceBase::Write()
+bool KukaRSIHardwareInterfaceBase::Write()
 {
   // Write values to hardware interface
   auto & control_signal = robot_ptr_->GetControlSignal();
@@ -768,8 +899,12 @@ void KukaRSIHardwareInterfaceBase::Write()
   if (send_reply_status.return_code != kuka::external::control::ReturnCode::OK)
   {
     RCLCPP_ERROR(logger_, "Sending reply failed: %s", send_reply_status.message);
-    throw std::runtime_error("Error sending reply");
+    runtime_state_.msg_received = false;
+    runtime_state_.rsi_stop_requested = true;
+    set_server_event(kuka_drivers_core::HardwareEvent::ERROR);
+    return false;
   }
+  return true;
 }
 
 void KukaRSIHardwareInterfaceBase::ResetDiagnostics()

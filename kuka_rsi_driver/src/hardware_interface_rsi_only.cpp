@@ -45,9 +45,17 @@ CallbackReturn KukaRSIHardwareInterface::on_configure(const rclcpp_lifecycle::St
 
 CallbackReturn KukaRSIHardwareInterface::on_activate(const rclcpp_lifecycle::State &)
 {
+  runtime_state_.rsi_stop_requested = false;
+  runtime_state_.is_active = false;
+  runtime_state_.msg_received = false;
   ResetDiagnostics();
 
-  Read(10 * READ_TIMEOUT_MS);
+  if (!PrepareRsiSession())
+  {
+    return CallbackReturn::FAILURE;
+  }
+
+  Read(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::minutes(1)).count());
   if (!runtime_state_.msg_received)
   {
     RCLCPP_ERROR(
@@ -75,7 +83,10 @@ CallbackReturn KukaRSIHardwareInterface::on_activate(const rclcpp_lifecycle::Sta
   }
   CopyGPIOStatesToCommands();
 
-  Write();
+  if (!Write())
+  {
+    return CallbackReturn::FAILURE;
+  }
 
   runtime_state_.msg_received = false;
   runtime_state_.is_active = true;

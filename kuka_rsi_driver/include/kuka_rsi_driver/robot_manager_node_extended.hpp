@@ -46,7 +46,6 @@ private:
 
   std::vector<std::string> GetConfigurationControllers() const;
   void PublishJointImpedance();
-
   std::condition_variable control_mode_cv_;
   std::mutex control_mode_cv_m_;
   bool control_mode_change_finished_ = false;

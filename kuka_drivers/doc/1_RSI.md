@@ -59,6 +59,33 @@ For `mxa_rsi` on an LBR iisy without external axes, `startup.launch.py` loads th
 
 Deactivate the driver before switching to or from joint impedance mode.
 
+### Link loss and recovery
+
+If receiving an RSI motion state times out or sending an RSI reply fails, the hardware
+requests deactivation from `write()` and transitions to `INACTIVE`. No further cyclic
+commands are sent. In `mxa_rsi` mode the mxAutomation connection remains open and controller
+status interfaces continue updating while inactive. Inactive hardware reads sleep for
+1 ms instead of busy-looping while RSI reception is disabled. Restart RSI through activation
+(`rsi_only` requires restarting the RSI program on the controller).
+
+The cyclic receive timeout defaults to three times the driver's RSI cycle time:
+12 ms for a 4 ms cycle or 36 ms for a 12 ms cycle. Override it with the optional
+`read_timeout_ms` xacro/launch argument (also supported with an external axis), or
+set the hardware parameter directly in the URDF `<ros2_control><hardware>` block,
+for example `<param name="read_timeout_ms">20</param>`. It must be a positive 32-bit
+integer in milliseconds; zero (an unbounded receive) and invalid values are rejected
+during initialization. This does not change the first-packet activation waits
+(5 seconds for `mxa_rsi`, 1 minute for `rsi_only`). The robot manager allows
+65 seconds for the `rsi_only` hardware activation service response.
+
+For `rsi_only` with a 12 ms RSI cycle, **increase `read_timeout_ms` manually**,
+for example `read_timeout_ms:=36`. The configured cycle time is not forwarded to
+the hardware interface in this mode, so its automatic timeout calculation still
+assumes a 4 ms cycle and uses a 12 ms receive timeout instead of 36 ms.
+
+An mxAutomation disconnect does not by itself trigger hardware deactivation or manager cleanup.
+RSI receive or send failures are handled independently as described above.
+
 
 ### Runtime parameters
 
@@ -276,7 +303,7 @@ Upload the generated file to the controller as described in [Update and upload c
     ros2 lifecycle set robot_manager activate
     ```
 
-    - The hardware interface is now waiting for the robot controller to connect, the timeout for this is currently 10 seconds
+    - During activation, the driver waits for the first RSI packet: up to 5 seconds for `mxa_rsi` and up to 1 minute for `rsi_only`. In `rsi_only`, start the RSI program during this wait as described below.
 
 3. Start external control according to your `driver_version`:
   - `rsi_only`: start the RSI program manually on the controller and execute `RSI_MOVECORR()`.
@@ -291,6 +318,7 @@ On successful activation the brakes of the robot will be released and external c
 Both launch files support the following arguments:
 
 - `client_port`: port of the client machine (default: 59152)
+- `read_timeout_ms`: Optional positive integer overriding the cyclic RSI receive timeout in milliseconds. Empty by default, using three times the hardware interface's RSI cycle time (12 ms for a 4 ms cycle or 36 ms for a 12 ms cycle). For `rsi_only` with a 12 ms cycle, set this manually, for example `read_timeout_ms:=36`, because the configured cycle time does not reach the hardware interface.
 - `controller_ip`: The IP address of the KUKA Line Interface (KLI) - not used for `rsi_only` setup
 - `mxa_client_port`: port of the client machine where mxAutomation packets are received (default: 1337)
 - `robot_model` and `robot_family`: defines which robot to use. The available options for the valid model and family combinations can be found in the [readme](https://github.com/kuka-ros/kuka_robot_descriptions?tab=readme-ov-file#what-is-verified) of the `kuka_robot_descriptions` repository.

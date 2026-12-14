@@ -149,11 +149,11 @@ controller_interface::return_type EventBroadcaster::update(
 
     if (current_event != last_events_[i])
     {
-      last_events_[i] = current_event;
       event_msg_.robot_name = event_robot_prefixes_[i];
       event_msg_.event = current_event;
       if (event_publisher_->trylock())
       {
+        last_events_[i] = current_event;
         event_publisher_->msg_ = event_msg_;
         event_publisher_->unlockAndPublish();
       }

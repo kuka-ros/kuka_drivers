@@ -84,6 +84,18 @@ install(
 )
 
 if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_link_lifecycle
+    test/test_link_lifecycle.cpp
+    src/hardware_interface_rsi_base.cpp
+    src/hardware_interface_mxa_rsi.cpp
+    src/hardware_interface_rsi_only.cpp
+    src/rsi_xml_configuration_parser.cpp)
+  ament_target_dependencies(
+    test_link_lifecycle hardware_interface kuka_drivers_core rclcpp rclcpp_lifecycle)
+  target_link_libraries(test_link_lifecycle
+    Kuka::kuka-external-control-sdk-iiqka2 pluginlib::pluginlib yaml-cpp)
+
   find_package(launch_testing_ament_cmake)
   add_launch_test(test/test_driver_startup_rsi_only.py)
   add_launch_test(test/test_driver_startup_mxa_rsi.py)

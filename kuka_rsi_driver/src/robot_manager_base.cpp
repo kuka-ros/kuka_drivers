@@ -186,12 +186,14 @@ RobotManagerBase::on_activate(const rclcpp_lifecycle::State &)
   }
 
   // Activate hardware interfaces
+  const int activation_timeout_ms =
+    driver_version_ == "rsi_only" ? 65'000 : HARDWARE_ACTIVATION_TIMEOUT_MS;
   for (size_t idx = 0; idx < robot_models_.size(); ++idx)
   {
     const auto & robot_model = robot_models_[idx];
     const bool hw_state_change_successful = kuka_drivers_core::changeHardwareState(
       change_hardware_state_client_, robot_model, State::PRIMARY_STATE_ACTIVE,
-      RobotManagerBase::HARDWARE_ACTIVATION_TIMEOUT_MS);
+      activation_timeout_ms);
     if (!hw_state_change_successful)
     {
       RCLCPP_ERROR(logger, "Could not activate hardware interface '%s'", robot_model.c_str());

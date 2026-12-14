@@ -98,8 +98,6 @@ private:
   bool external_axes_present_{false};
 
   bool verify_robot_model_;
-  std::atomic<bool> stop_requested_{false};
-
   bool previous_brake_test_request_ = false;
 };
 }  // namespace kuka_rsi_driver
