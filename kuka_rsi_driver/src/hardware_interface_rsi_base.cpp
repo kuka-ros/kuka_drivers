@@ -12,7 +12,16 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+<<<<<<< HEAD
 #include <limits>
+=======
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <limits>
+#include <stdexcept>
+#include <thread>
+>>>>>>> 9f88cf9 (Add sleep to inactive read (#35))
 #include <vector>
 
 #include "hardware_interface/types/hardware_interface_type_values.hpp"
@@ -248,7 +257,12 @@ return_type KukaRSIHardwareInterfaceBase::read(const rclcpp::Time &, const rclcp
   // Add short sleep to avoid RT thread eating CPU
   if (!runtime_state_.is_active)
   {
+<<<<<<< HEAD
     std::this_thread::sleep_for(std::chrono::milliseconds(2));
+=======
+    // TODO(Svastits): remove sleep for lyrical, where log spamming is already solved
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+>>>>>>> 9f88cf9 (Add sleep to inactive read (#35))
     return return_type::OK;
   }
 
