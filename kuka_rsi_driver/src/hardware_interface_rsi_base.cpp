@@ -211,6 +211,7 @@ return_type KukaRSIHardwareInterfaceBase::read(const rclcpp::Time &, const rclcp
   // Add short sleep to avoid RT thread eating CPU
   if (!runtime_state_.is_active)
   {
+    // TODO(Svastits): remove sleep for lyrical, where log spamming is already solved
     std::this_thread::sleep_for(std::chrono::milliseconds(1));
     return return_type::OK;
   }
