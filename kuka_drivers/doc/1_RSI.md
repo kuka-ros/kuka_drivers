@@ -353,8 +353,7 @@ For `mxa_rsi`, `robot1_mxa_axis_group_id` and `robot2_mxa_axis_group_id` select 
 process-local slots from 1 to 5; they default to 1 and 2. A slot remains reserved for its
 hardware interface through cleanup and reconfiguration. Duplicate or invalid IDs are rejected.
 Set distinct `robot1_mxa_client_send_port` and `robot2_mxa_client_send_port` values
-when both clients run on the same host; both default to 1335. The SDK still sends
-to controller port 1336, so a localhost VRC listening on 1340 is not yet supported.
+when both clients run on the same host; both default to 1335.
 
 ### Stopping external control
 
