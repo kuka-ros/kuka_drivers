@@ -257,12 +257,12 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_configure(const rclcpp_lifecycle:
   // Wait for the response to arrive from the controller
   std::unique_lock<std::mutex> lk{init_mtx_};
   if (!init_cv_.wait_for(
-        lk, std::chrono::seconds(1), [this] { return init_report_.sequence_complete; }))
+        lk, std::chrono::milliseconds(1500), [this] { return init_report_.sequence_complete; }))
   {
     RCLCPP_ERROR(
       logger_,
-      "Timed out waiting for the mxAutomation server at %s; verify that it sends initialization "
-      "data to client port %d",
+      "Timed out waiting for compatible mxAutomation initialization from %s on client port %d; "
+      "check connectivity and preceding errors",
       mxa_config.kli_ip_address.c_str(), mxa_config.mxa_client_port);
     lk.unlock();
     robot_ptr_.reset();
