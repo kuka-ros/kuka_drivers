@@ -54,6 +54,7 @@ def launch_setup(context):
     robot1_client_ip = LaunchConfiguration("robot1_client_ip")
     robot1_client_port = LaunchConfiguration("robot1_client_port")
     robot1_mxa_client_port = LaunchConfiguration("robot1_mxa_client_port")
+    robot1_mxa_axis_group_id = LaunchConfiguration("robot1_mxa_axis_group_id")
     robot1_controller_ip = LaunchConfiguration("robot1_controller_ip")
     robot1_x = LaunchConfiguration("robot1_x")
     robot1_y = LaunchConfiguration("robot1_y")
@@ -75,6 +76,7 @@ def launch_setup(context):
     robot2_client_ip = LaunchConfiguration("robot2_client_ip")
     robot2_client_port = LaunchConfiguration("robot2_client_port")
     robot2_mxa_client_port = LaunchConfiguration("robot2_mxa_client_port")
+    robot2_mxa_axis_group_id = LaunchConfiguration("robot2_mxa_axis_group_id")
     robot2_controller_ip = LaunchConfiguration("robot2_controller_ip")
     robot2_x = LaunchConfiguration("robot2_x")
     robot2_y = LaunchConfiguration("robot2_y")
@@ -164,6 +166,9 @@ def launch_setup(context):
             "robot1_mxa_client_port:=",
             robot1_mxa_client_port,
             " ",
+            "robot1_mxa_axis_group_id:=",
+            robot1_mxa_axis_group_id,
+            " ",
             "robot1_controller_ip:=",
             robot1_controller_ip,
             " ",
@@ -220,6 +225,9 @@ def launch_setup(context):
             " ",
             "robot2_mxa_client_port:=",
             robot2_mxa_client_port,
+            " ",
+            "robot2_mxa_axis_group_id:=",
+            robot2_mxa_axis_group_id,
             " ",
             "robot2_controller_ip:=",
             robot2_controller_ip,
@@ -408,6 +416,7 @@ def generate_launch_description():
     launch_arguments.append(DeclareLaunchArgument("robot1_client_ip", default_value="0.0.0.0"))
     launch_arguments.append(DeclareLaunchArgument("robot1_client_port", default_value="59152"))
     launch_arguments.append(DeclareLaunchArgument("robot1_mxa_client_port", default_value="1337"))
+    launch_arguments.append(DeclareLaunchArgument("robot1_mxa_axis_group_id", default_value="1"))
     launch_arguments.append(DeclareLaunchArgument("robot1_controller_ip", default_value="0.0.0.0"))
     launch_arguments.append(DeclareLaunchArgument("robot1_x", default_value="0"))
     launch_arguments.append(DeclareLaunchArgument("robot1_y", default_value="0"))
@@ -435,6 +444,7 @@ def generate_launch_description():
     launch_arguments.append(DeclareLaunchArgument("robot2_client_ip", default_value="0.0.0.0"))
     launch_arguments.append(DeclareLaunchArgument("robot2_client_port", default_value="59153"))
     launch_arguments.append(DeclareLaunchArgument("robot2_mxa_client_port", default_value="1338"))
+    launch_arguments.append(DeclareLaunchArgument("robot2_mxa_axis_group_id", default_value="2"))
     launch_arguments.append(DeclareLaunchArgument("robot2_controller_ip", default_value="0.0.0.0"))
     launch_arguments.append(DeclareLaunchArgument("robot2_x", default_value="0"))
     launch_arguments.append(DeclareLaunchArgument("robot2_y", default_value="1.0"))

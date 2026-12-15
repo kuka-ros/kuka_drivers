@@ -348,6 +348,11 @@ ros2 launch kuka_rsi_driver dual_arm_startup.launch.py
 The driver has to be configured and activated the same way as for a single arm.
 The same launch arguments are available with names prefixed by `robot1_` and `robot2_` (e.g. `robot1_family`).
 
+For `mxa_rsi`, `robot1_mxa_axis_group_id` and `robot2_mxa_axis_group_id` select distinct
+process-local slots from 1 to 5; they default to 1 and 2. A slot remains reserved for its
+hardware interface through cleanup and reconfiguration. Duplicate or invalid IDs are rejected.
+The SDK's fixed mxA UDP ports still prevent simultaneous clients on the same host.
+
 ### Stopping external control
 
 To stop external control, all components have to be deactivated with `ros2 lifecycle set robot_manager deactivate`

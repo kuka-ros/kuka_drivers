@@ -13,6 +13,7 @@
 // limitations under the License.
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <limits>
@@ -108,6 +109,38 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_init(
         impedance_joint_indices_.size(), arm_joint_count);
       return CallbackReturn::ERROR;
     }
+  }
+
+  int axis_group_id = 1;
+  const auto axis_group_param = info_.hardware_parameters.find("mxa_axis_group_id");
+  if (axis_group_param != info_.hardware_parameters.end())
+  {
+    const auto & value = axis_group_param->second;
+    const auto result = std::from_chars(value.data(), value.data() + value.size(), axis_group_id);
+    if (
+      result.ec != std::errc{} || result.ptr != value.data() + value.size() || axis_group_id < 1 ||
+      axis_group_id > 5)
+    {
+      RCLCPP_ERROR(
+        logger_, "mxa_axis_group_id must be an integer from 1 to 5: '%s'", value.c_str());
+      return CallbackReturn::ERROR;
+    }
+  }
+  if (axis_group_ && axis_group_->Id() != axis_group_id)
+  {
+    RCLCPP_ERROR(logger_, "The mxA axis group cannot be changed after initialization");
+    return CallbackReturn::ERROR;
+  }
+  if (!axis_group_)
+  {
+    auto axis_group =
+      std::make_shared<kuka::external::control::kss::mxa::AxisGroupReservation>(axis_group_id);
+    if (!axis_group->IsValid())
+    {
+      RCLCPP_ERROR(logger_, "mxA axis group %d is already reserved", axis_group_id);
+      return CallbackReturn::ERROR;
+    }
+    axis_group_ = std::move(axis_group);
   }
 
   return CallbackReturn::SUCCESS;
@@ -216,6 +249,7 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_configure(const rclcpp_lifecycle:
   mxa_config.client_ip = info_.hardware_parameters.at("client_ip");
   mxa_config.client_port = std::stoi(info_.hardware_parameters.at("client_port"));
   mxa_config.mxa_client_port = std::stoi(info_.hardware_parameters.at("mxa_client_port"));
+  mxa_config.mxa_axis_group = axis_group_;
 
   if (!SetupRobot(
         mxa_config, std::make_unique<EventObserver>(this),
