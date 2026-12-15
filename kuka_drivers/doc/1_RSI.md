@@ -292,6 +292,7 @@ Both launch files support the following arguments:
 - `client_port`: port of the client machine (default: 59152)
 - `controller_ip`: The IP address of the KUKA Line Interface (KLI) - not used for `rsi_only` setup
 - `mxa_client_port`: port of the client machine where mxAutomation packets are received (default: 1337)
+- `mxa_client_send_port`: local UDP port used to send mxAutomation packets (default: 1335; 0 selects an ephemeral port)
 - `robot_model` and `robot_family`: defines which robot to use. The available options for the valid model and family combinations can be found in the [readme](https://github.com/kuka-ros/kuka_robot_descriptions?tab=readme-ov-file#what-is-verified) of the `kuka_robot_descriptions` repository.
 - `robot_xacro_file`: optional absolute path to a custom top-level robot description xacro, for example a cell xacro that adds an external base or tool. It overrides the xacro selected by `robot_model` and `robot_family`; leave it empty (default) to use the standard selection. The custom xacro must provide the robot description and `ros2_control` configuration expected by the selected driver model.
 - `mode`: if set to 'mock', the `KukaMockHardwareInterface` will be used instead of the `KukaRSIHardwareInterface`. This enables trying out the driver without actual hardware.
@@ -351,7 +352,9 @@ The same launch arguments are available with names prefixed by `robot1_` and `ro
 For `mxa_rsi`, `robot1_mxa_axis_group_id` and `robot2_mxa_axis_group_id` select distinct
 process-local slots from 1 to 5; they default to 1 and 2. A slot remains reserved for its
 hardware interface through cleanup and reconfiguration. Duplicate or invalid IDs are rejected.
-The SDK's fixed mxA UDP ports still prevent simultaneous clients on the same host.
+Set distinct `robot1_mxa_client_send_port` and `robot2_mxa_client_send_port` values
+when both clients run on the same host; both default to 1335. The SDK still sends
+to controller port 1336, so a localhost VRC listening on 1340 is not yet supported.
 
 ### Stopping external control
 

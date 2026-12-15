@@ -249,6 +249,7 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_configure(const rclcpp_lifecycle:
   mxa_config.client_ip = info_.hardware_parameters.at("client_ip");
   mxa_config.client_port = std::stoi(info_.hardware_parameters.at("client_port"));
   mxa_config.mxa_client_port = std::stoi(info_.hardware_parameters.at("mxa_client_port"));
+  mxa_config.mxa_client_send_port = std::stoi(info_.hardware_parameters.at("mxa_client_send_port"));
   mxa_config.mxa_axis_group = axis_group_;
 
   if (!SetupRobot(
@@ -311,9 +312,11 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_configure(const rclcpp_lifecycle:
   }
 
   RCLCPP_INFO(
-    logger_, "Network setup successful - Controller: %s, mxA port: %d, RSI listening on %s:%d",
-    mxa_config.kli_ip_address.c_str(), mxa_config.mxa_client_port, mxa_config.client_ip.c_str(),
-    mxa_config.client_port);
+    logger_,
+    "Network setup successful - Controller: %s, mxA receive port: %d, mxA send port: %d, "
+    "RSI listening on %s:%d",
+    mxa_config.kli_ip_address.c_str(), mxa_config.mxa_client_port, mxa_config.mxa_client_send_port,
+    mxa_config.client_ip.c_str(), mxa_config.client_port);
 
   return CallbackReturn::SUCCESS;
 }
