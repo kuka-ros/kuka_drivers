@@ -1,0 +1,29 @@
+rsi_xml_config:
+  motion_state:
+    cartesian:
+      xml_element: RIst
+    joints:
+      positions:
+        - {joint_identifier: joint_1, xml_element: AIPos, xml_attribute: A1}
+        - {joint_identifier: joint_2, xml_element: AIPos, xml_attribute: A2}
+        - {joint_identifier: joint_3, xml_element: AIPos, xml_attribute: A3}
+        - {joint_identifier: joint_4, xml_element: AIPos, xml_attribute: A4}
+        - {joint_identifier: joint_5, xml_element: AIPos, xml_attribute: A5}
+        - {joint_identifier: joint_6, xml_element: AIPos, xml_attribute: A6}
+      velocities:
+        - {joint_identifier: joint_1, xml_element: AIVel, xml_attribute: A1}
+        - {joint_identifier: joint_2, xml_element: AIVel, xml_attribute: A2}
+        - {joint_identifier: joint_3, xml_element: AIVel, xml_attribute: A3}
+        - {joint_identifier: joint_4, xml_element: AIVel, xml_attribute: A4}
+        - {joint_identifier: joint_5, xml_element: AIVel, xml_attribute: A5}
+        - {joint_identifier: joint_6, xml_element: AIVel, xml_attribute: A6}
+      torques:
+        - {joint_identifier: joint_1, xml_element: AITor, xml_attribute: A1}
+        - {joint_identifier: joint_2, xml_element: AITor, xml_attribute: A2}
+        - {joint_identifier: joint_3, xml_element: AITor, xml_attribute: A3}
+        - {joint_identifier: joint_4, xml_element: AITor, xml_attribute: A4}
+        - {joint_identifier: joint_5, xml_element: AITor, xml_attribute: A5}
+        - {joint_identifier: joint_6, xml_element: AITor, xml_attribute: A6}
+  control_signal:
+    joints:
+      xml_element: AK

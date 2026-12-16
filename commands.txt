@@ -1,0 +1,23 @@
+# Deploy the matching RSI context and Ethernet XML first:
+# /home/svastits/kuka_ros_ws/src/rsi_joint_state_ethernet.xml
+# Connect velocity to Ethernet inputs 1-6 and torque to inputs 7-12.
+# This uses the launch defaults: robot_family=agilus, robot_model=kr6_r700_2.
+# Use an unused ROS_DOMAIN_ID consistently in both terminals.
+
+# Terminal 1: start the driver.
+source /home/svastits/kuka_ros_ws/install/setup.bash
+export ROS_DOMAIN_ID=200
+ros2 launch kuka_rsi_driver startup.launch.py \
+  driver_version:=mxa_rsi \
+  controller_ip:=172.16.1.1 \
+  client_port:=59152 \
+  rsi_xml_config_file:=/home/svastits/kuka_ros_ws/src/rsi_joint_state_config.yaml
+
+# Terminal 2: configure, activate, and inspect measured state.
+# Activation starts external control and releases the robot brakes.
+source /home/svastits/kuka_ros_ws/install/setup.bash
+export ROS_DOMAIN_ID=200
+ros2 lifecycle set /robot_manager configure
+ros2 lifecycle set /robot_manager activate
+ros2 control list_hardware_interfaces
+ros2 topic echo /joint_states
