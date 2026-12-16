@@ -87,6 +87,7 @@ private:
   InitSequenceReport init_report_;
   std::mutex init_mtx_;
   std::condition_variable init_cv_;
+  std::shared_ptr<kuka::external::control::kss::mxa::AxisGroupReservation> axis_group_;
 
   std::array<std::size_t, kImpedanceDof> impedance_joint_indices_{};
   std::array<double, kImpedanceDof> stiffness_commands_{};
