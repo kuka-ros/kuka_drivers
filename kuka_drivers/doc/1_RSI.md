@@ -292,13 +292,9 @@ Both launch files support the following arguments:
 - `client_port`: port of the client machine (default: 59152)
 - `controller_ip`: The IP address of the KUKA Line Interface (KLI) - not used for `rsi_only` setup
 - `mxa_client_port`: port of the client machine where mxAutomation packets are received (default: 1337)
-<<<<<<< HEAD
 - `robot_model` and `robot_family`: defines which robot to use. The available options for the valid model and family combinations can be found in the [README](https://github.com/kuka-ros/kuka_robot_descriptions/blob/humble/README.md#what-is-verified) of the `kuka_robot_descriptions` repository.
-=======
 - `mxa_client_send_port`: local UDP port used to send mxAutomation packets (default: 1335; 0 selects an ephemeral port)
-- `robot_model` and `robot_family`: defines which robot to use. The available options for the valid model and family combinations can be found in the [readme](https://github.com/kuka-ros/kuka_robot_descriptions?tab=readme-ov-file#what-is-verified) of the `kuka_robot_descriptions` repository.
 - `robot_xacro_file`: optional absolute path to a custom top-level robot description xacro, for example a cell xacro that adds an external base or tool. It overrides the xacro selected by `robot_model` and `robot_family`; leave it empty (default) to use the standard selection. The custom xacro must provide the robot description and `ros2_control` configuration expected by the selected driver model.
->>>>>>> 2eca613 (Fix mxAutomation multi-robot setup (#41))
 - `mode`: if set to 'mock', the `KukaMockHardwareInterface` will be used instead of the `KukaRSIHardwareInterface`. This enables trying out the driver without actual hardware.
 - `gpio_config`: path to a GPIO xacro file defining a `gpio_config` macro (for example, `$(find kuka_rsi_driver)/config/gpio_config.xacro`). Empty by default, which disables GPIO interfaces and the GPIO controller.
 - `namespace`: adds a namespace to all nodes and controllers of the driver, and modifies the `prefix` argument of the robot description macro to `namespace_`
@@ -338,8 +334,6 @@ The `startup_with_rviz.launch.py` additionally contains one argument:
 
 When `enable_rsi_monitoring:=true` is used, the UDP port monitor uses [Scapy](https://scapy.net/) to passively sniff traffic on `client_port` (the RSI port), auto-detects the peer sender port from the first sent RSI packet, and correlates packets by `<IPOC>` value. Summary statistics are calculated only from matching receive/set packet pairs. Running `rsi_monitor_node` requires root privileges (or equivalent packet-capture capabilities such as `CAP_NET_RAW`/`CAP_NET_ADMIN`).
 
-<<<<<<< HEAD
-=======
 ### Dual-arm launch
 
 It is also possible to start a dual-arm setup with a single launch file:
@@ -357,7 +351,6 @@ The local send ports `robot1_mxa_client_send_port` and `robot2_mxa_client_send_p
 default to 1335 and 1334, respectively. They must be distinct when both clients run
 on the same host.
 
->>>>>>> 2eca613 (Fix mxAutomation multi-robot setup (#41))
 ### Stopping external control
 
 To stop external control, all components have to be deactivated with `ros2 lifecycle set robot_manager deactivate`
