@@ -352,8 +352,9 @@ The same launch arguments are available with names prefixed by `robot1_` and `ro
 For `mxa_rsi`, `robot1_mxa_axis_group_id` and `robot2_mxa_axis_group_id` select distinct
 process-local slots from 1 to 5; they default to 1 and 2. A slot remains reserved for its
 hardware interface through cleanup and reconfiguration. Duplicate or invalid IDs are rejected.
-Set distinct `robot1_mxa_client_send_port` and `robot2_mxa_client_send_port` values
-when both clients run on the same host; both default to 1335.
+The local send ports `robot1_mxa_client_send_port` and `robot2_mxa_client_send_port`
+default to 1335 and 1334, respectively. They must be distinct when both clients run
+on the same host.
 
 ### Stopping external control
 

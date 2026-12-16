@@ -126,22 +126,14 @@ CallbackReturn KukaMxaRsiHardwareInterface::on_init(
       return CallbackReturn::ERROR;
     }
   }
-  if (axis_group_ && axis_group_->Id() != axis_group_id)
+  auto axis_group =
+    std::make_shared<kuka::external::control::kss::mxa::AxisGroupReservation>(axis_group_id);
+  if (!axis_group->IsValid())
   {
-    RCLCPP_ERROR(logger_, "The mxA axis group cannot be changed after initialization");
+    RCLCPP_ERROR(logger_, "mxA axis group %d is already reserved", axis_group_id);
     return CallbackReturn::ERROR;
   }
-  if (!axis_group_)
-  {
-    auto axis_group =
-      std::make_shared<kuka::external::control::kss::mxa::AxisGroupReservation>(axis_group_id);
-    if (!axis_group->IsValid())
-    {
-      RCLCPP_ERROR(logger_, "mxA axis group %d is already reserved", axis_group_id);
-      return CallbackReturn::ERROR;
-    }
-    axis_group_ = std::move(axis_group);
-  }
+  axis_group_ = std::move(axis_group);
 
   return CallbackReturn::SUCCESS;
 }

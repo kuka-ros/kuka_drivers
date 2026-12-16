@@ -456,7 +456,7 @@ def generate_launch_description():
     launch_arguments.append(DeclareLaunchArgument("robot2_client_port", default_value="59153"))
     launch_arguments.append(DeclareLaunchArgument("robot2_mxa_client_port", default_value="1338"))
     launch_arguments.append(
-        DeclareLaunchArgument("robot2_mxa_client_send_port", default_value="1335")
+        DeclareLaunchArgument("robot2_mxa_client_send_port", default_value="1334")
     )
     launch_arguments.append(DeclareLaunchArgument("robot2_mxa_axis_group_id", default_value="2"))
     launch_arguments.append(DeclareLaunchArgument("robot2_controller_ip", default_value="0.0.0.0"))
