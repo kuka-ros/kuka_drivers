@@ -7,17 +7,24 @@
 # Terminal 1: start the driver.
 source /home/svastits/kuka_ros_ws/install/setup.bash
 export ROS_DOMAIN_ID=200
-ros2 launch kuka_rsi_driver startup.launch.py \
+ros2 launch /home/svastits/kuka_ros_ws/src/kuka_drivers/kuka_forward_controller_test/launch/forward_position_test.launch.py \
   driver_version:=mxa_rsi \
   controller_ip:=172.16.1.1 \
   client_port:=59152 \
   rsi_xml_config_file:=/home/svastits/kuka_ros_ws/src/rsi_joint_state_config.yaml
 
-# Terminal 2: configure, activate, and inspect measured state.
+# Terminal 2: wait for both controllers to load inactive, then select the forward controller.
 # Activation starts external control and releases the robot brakes.
 source /home/svastits/kuka_ros_ws/install/setup.bash
 export ROS_DOMAIN_ID=200
+ros2 control list_controllers
+ros2 param set /robot_manager position_controller_name forward_position_controller
 ros2 lifecycle set /robot_manager configure
 ros2 lifecycle set /robot_manager activate
 ros2 control list_hardware_interfaces
+ros2 control list_controllers
+ros2 topic info /forward_position_controller/commands
 ros2 topic echo /joint_states
+# Publish std_msgs/msg/Float64MultiArray position commands in joint order to
+# /forward_position_controller/commands. Start from the current commanded position;
+# this controller does not interpolate trajectories.
