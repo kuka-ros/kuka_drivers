@@ -14,11 +14,8 @@
 
 
 import os
-<<<<<<< HEAD
 import xml.etree.ElementTree as ET
-=======
 import shlex
->>>>>>> 3ba3db3 (Add `robot_xacro_file` launch argument to support external bases (#15))
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
