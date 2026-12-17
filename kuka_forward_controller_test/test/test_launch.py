@@ -12,57 +12,66 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import importlib.util
 from pathlib import Path
 
 import pytest
+import yaml
 from controller_manager.controller_manager_services import (
     get_parameter_from_param_files,
     get_params_files_with_controller_parameters,
 )
 
 
-PACKAGE_DIR = Path(__file__).resolve().parents[1]
-CONTROLLER_NAME = "forward_position_controller"
-CONFIG_FILE = str(PACKAGE_DIR / "config" / "forward_position_controller.yaml")
+CONFIG_DIR = Path(__file__).resolve().parents[1] / "config"
+DRIVER_CONFIG_DIR = Path(__file__).resolve().parents[2] / "kuka_rsi_driver" / "config"
+CONTROLLER_NAME = "joint_trajectory_controller"
+
+
+@pytest.mark.parametrize("version", ["rsi_only", "extended"])
+def test_controller_manager_configuration(version):
+    filename = f"ros2_controller_config_{version}.yaml"
+    with (CONFIG_DIR / filename).open() as stream:
+        config = yaml.safe_load(stream)
+    with (DRIVER_CONFIG_DIR / filename).open() as stream:
+        original = yaml.safe_load(stream)
+    manager = config["/**/controller_manager"]["ros__parameters"]
+    assert manager[CONTROLLER_NAME]["type"] == "forward_command_controller/ForwardCommandController"
+    manager[CONTROLLER_NAME] = original["/**/controller_manager"]["ros__parameters"][CONTROLLER_NAME]
+    assert config == original
 
 
 @pytest.mark.parametrize("namespace", ["/", "/cell"])
-def test_spawner_finds_controller_parameters(namespace):
-    files = [CONFIG_FILE]
-    assert get_params_files_with_controller_parameters(
-        None, CONTROLLER_NAME, namespace, files
-    ) == (files)
-    assert get_parameter_from_param_files(None, CONTROLLER_NAME, namespace, files, "type") == (
-        "forward_command_controller/ForwardCommandController"
+@pytest.mark.parametrize("external_axis", [False, True])
+def test_spawner_finds_position_parameters(namespace, external_axis):
+    suffix = "_6_axis_kl" if external_axis else ""
+    files = [str(CONFIG_DIR / f"joint_trajectory_controller_config{suffix}.yaml")]
+    assert get_params_files_with_controller_parameters(None, CONTROLLER_NAME, namespace, files) == (
+        files
     )
-    assert get_parameter_from_param_files(None, CONTROLLER_NAME, namespace, files, "joints") == [
-        f"joint_{i}" for i in range(1, 7)
-    ]
+    joints = [f"joint_{i}" for i in range(1, 7)]
+    if external_axis:
+        joints.insert(0, "rail_joint_1")
+    assert get_parameter_from_param_files(None, CONTROLLER_NAME, namespace, files, "joints") == joints
     assert (
         get_parameter_from_param_files(None, CONTROLLER_NAME, namespace, files, "interface_name")
         == "position"
     )
 
 
-def test_forward_controller_is_spawned_inactive(monkeypatch):
-    spec = importlib.util.spec_from_file_location(
-        "forward_test_launch", PACKAGE_DIR / "launch" / "forward_position_test.launch.py"
-    )
-    launch_file = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(launch_file)
-    monkeypatch.setattr(launch_file, "LaunchDescription", lambda actions: actions)
-    monkeypatch.setattr(
-        launch_file, "IncludeLaunchDescription", lambda source, **kwargs: ("driver", kwargs)
-    )
-    monkeypatch.setattr(launch_file, "Node", lambda **kwargs: kwargs)
-
-    actions = launch_file.generate_launch_description()
-    driver = next(action for action in actions if isinstance(action, tuple))
-    spawner = next(action for action in actions if isinstance(action, dict))
-    assert driver[0] == "driver"
-    assert spawner["package"] == "controller_manager"
-    assert spawner["executable"] == "spawner"
-    assert spawner["arguments"][0] == CONTROLLER_NAME
-    assert "--inactive" in spawner["arguments"]
-    assert "--param-file" in spawner["arguments"]
+@pytest.mark.parametrize(
+    "filename",
+    [
+        "kuka_event_broadcaster_config.yaml",
+        "kuka_control_mode_handler_config.yaml",
+        "kuka_kss_message_handler_config.yaml",
+        "kuka_brake_test_controller_config.yaml",
+        "gpio_controller_config.yaml",
+        "joint_impedance_controller_config.yaml",
+    ],
+)
+def test_other_controller_config_matches_driver(filename):
+    with (CONFIG_DIR / filename).open() as stream:
+        config = yaml.safe_load(stream)
+    with (DRIVER_CONFIG_DIR / filename).open() as stream:
+        original = yaml.safe_load(stream)
+    assert config == original

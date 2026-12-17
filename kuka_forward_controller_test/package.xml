@@ -12,8 +12,6 @@
   <exec_depend>forward_command_controller</exec_depend>
   <exec_depend>kuka_agilus_support</exec_depend>
   <exec_depend>kuka_rsi_driver</exec_depend>
-  <exec_depend>launch</exec_depend>
-  <exec_depend>launch_ros</exec_depend>
 
   <test_depend>ament_cmake_pytest</test_depend>
   <test_depend>python3-pytest</test_depend>

@@ -1,7 +1,7 @@
-/**/forward_position_controller:
+/**/joint_trajectory_controller:
   ros__parameters:
-    type: forward_command_controller/ForwardCommandController
     joints:
+      - rail_joint_1
       - joint_1
       - joint_2
       - joint_3
