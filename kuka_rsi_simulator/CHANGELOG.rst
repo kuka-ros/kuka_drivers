@@ -2,6 +2,9 @@
 Changelog for package kuka_rsi_simulator
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+
 1.1.0 (2026-07-15)
 ------------------
 * Add external axis support

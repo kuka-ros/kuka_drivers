@@ -2,6 +2,11 @@
 Changelog for package kuka_driver_interfaces
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Add the brake test service and KSS brake test status fields.
+* Add the KRMsgNet event message.
+
 1.1.0 (2026-07-15)
 ------------------
 * Add mxAutomation support 

@@ -2,6 +2,10 @@
 Changelog for package kuka_drivers_core
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Add brake test controller names and hardware interface constants.
+
 1.1.0 (2026-07-15)
 ------------------
 * Synchronize update rate of controller manager

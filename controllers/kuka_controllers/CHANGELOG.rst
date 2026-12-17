@@ -2,6 +2,10 @@
 Changelog for package kuka_controllers
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Add the brake test controller dependency.
+
 1.1.0 (2026-07-15)
 ------------------
 * Add mxAutomation support 

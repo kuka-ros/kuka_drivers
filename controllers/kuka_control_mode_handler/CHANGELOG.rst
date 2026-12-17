@@ -2,6 +2,9 @@
 Changelog for package kuka_control_mode_handler
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+
 1.1.0 (2026-07-15)
 ------------------
 * Add mxAutomation support and refactor

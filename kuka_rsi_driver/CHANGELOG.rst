@@ -2,6 +2,15 @@
 Changelog for package kuka_rsi_driver
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Add brake test and KRMsgNet integration.
+* Add mxAutomation RSI impedance control.
+* Enable mxAutomation multi-robot control and fix initialization locking.
+* Support custom robot xacro files for external bases.
+* Migrate EKI driver support to the kroshu community.
+* Improve RSI activation error handling.
+
 1.1.0 (2026-07-15)
 ------------------
 * Synchronize update rate of controller manager 

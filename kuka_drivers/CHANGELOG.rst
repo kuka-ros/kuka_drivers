@@ -2,6 +2,11 @@
 Changelog for package kuka_drivers
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Add the KRMsgNet bridge dependency.
+* Update RSI documentation for impedance control, multi-robot setups, and EKI community support.
+
 1.1.0 (2026-07-15)
 ------------------
 * Add mxAutomation support 
