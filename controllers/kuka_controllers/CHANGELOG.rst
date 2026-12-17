@@ -2,8 +2,8 @@
 Changelog for package kuka_controllers
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+1.2.0 (2026-12-17)
+------------------
 * Add the brake test controller dependency.
 
 1.1.0 (2026-07-15)
