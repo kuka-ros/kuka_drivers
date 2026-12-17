@@ -2,6 +2,9 @@
 Changelog for package kuka_event_broadcaster
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+
 2.0.0 (2026-07-16)
 ------------------
 * Add mxAutomation support 

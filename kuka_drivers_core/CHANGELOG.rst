@@ -2,6 +2,11 @@
 Changelog for package kuka_drivers_core
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Add brake test controller names and hardware interface constants.
+* Replace the custom control node with the standard ros2_control node.
+
 2.0.0 (2026-07-16)
 ------------------
 * Synchronize update rate of controller manager
