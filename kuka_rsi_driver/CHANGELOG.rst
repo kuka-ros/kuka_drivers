@@ -2,8 +2,8 @@
 Changelog for package kuka_rsi_driver
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+2.1.0 (2026-12-17)
+------------------
 * Add brake test and KRMsgNet integration.
 * Add mxAutomation RSI impedance control.
 * Enable mxAutomation multi-robot control and fix initialization locking.

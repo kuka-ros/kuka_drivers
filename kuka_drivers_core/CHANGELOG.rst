@@ -2,8 +2,8 @@
 Changelog for package kuka_drivers_core
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+2.1.0 (2026-12-17)
+------------------
 * Add brake test controller names and hardware interface constants.
 * Replace the custom control node with the standard ros2_control node.
 

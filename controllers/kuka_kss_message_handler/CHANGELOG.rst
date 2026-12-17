@@ -2,8 +2,8 @@
 Changelog for package kuka_kss_message_handler
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+2.1.0 (2026-12-17)
+------------------
 * Publish brake test due and warning states.
 
 2.0.0 (2026-07-16)
