@@ -35,8 +35,12 @@ def test_controller_manager_configuration(version):
     with (DRIVER_CONFIG_DIR / filename).open() as stream:
         original = yaml.safe_load(stream)
     manager = config["/**/controller_manager"]["ros__parameters"]
-    assert manager[CONTROLLER_NAME]["type"] == "forward_command_controller/ForwardCommandController"
-    manager[CONTROLLER_NAME] = original["/**/controller_manager"]["ros__parameters"][CONTROLLER_NAME]
+    assert (
+        manager[CONTROLLER_NAME]["type"] == "forward_command_controller/ForwardCommandController"
+    )
+    manager[CONTROLLER_NAME] = original["/**/controller_manager"]["ros__parameters"][
+        CONTROLLER_NAME
+    ]
     assert config == original
 
 
@@ -45,13 +49,15 @@ def test_controller_manager_configuration(version):
 def test_spawner_finds_position_parameters(namespace, external_axis):
     suffix = "_6_axis_kl" if external_axis else ""
     files = [str(CONFIG_DIR / f"joint_trajectory_controller_config{suffix}.yaml")]
-    assert get_params_files_with_controller_parameters(None, CONTROLLER_NAME, namespace, files) == (
-        files
-    )
+    assert get_params_files_with_controller_parameters(
+        None, CONTROLLER_NAME, namespace, files
+    ) == (files)
     joints = [f"joint_{i}" for i in range(1, 7)]
     if external_axis:
         joints.insert(0, "rail_joint_1")
-    assert get_parameter_from_param_files(None, CONTROLLER_NAME, namespace, files, "joints") == joints
+    assert (
+        get_parameter_from_param_files(None, CONTROLLER_NAME, namespace, files, "joints") == joints
+    )
     assert (
         get_parameter_from_param_files(None, CONTROLLER_NAME, namespace, files, "interface_name")
         == "position"
