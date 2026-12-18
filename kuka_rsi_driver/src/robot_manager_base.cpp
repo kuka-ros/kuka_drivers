@@ -416,8 +416,8 @@ bool RobotManagerBase::ChangeCycleTime(CycleTime cycle_time)
   {
     RCLCPP_WARN(
       this->get_logger(),
-      "Update rate of controller manager is set to higher rate for multi-robot setup. Cycle time "
-      "change will not influence controller update rates.");
+      "Multi-robot setups use the configured controller manager update rate. "
+      "Changing the hardware cycle time does not change controller update rates.");
     return true;
   }
 

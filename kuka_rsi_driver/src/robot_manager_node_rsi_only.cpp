@@ -27,7 +27,8 @@ namespace kuka_rsi_driver
 rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn
 RobotManagerNodeRsi::on_configure(const rclcpp_lifecycle::State &)
 {
-  std::vector<std::string> controllers_to_activate{kuka_drivers_core::EVENT_BROADCASTER};
+  std::vector<std::string> controllers_to_activate{
+    kuka_drivers_core::UPDATE_START_CONTROLLER, kuka_drivers_core::EVENT_BROADCASTER};
 
   return RobotManagerBase::configure_driver(controllers_to_activate);
 }
@@ -35,8 +36,8 @@ RobotManagerNodeRsi::on_configure(const rclcpp_lifecycle::State &)
 rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn
 RobotManagerNodeRsi::on_cleanup(const rclcpp_lifecycle::State &)
 {
-  // Deactivate event broadcaster
-  std::vector<std::string> controllers_to_deactivate{kuka_drivers_core::EVENT_BROADCASTER};
+  std::vector<std::string> controllers_to_deactivate{
+    kuka_drivers_core::UPDATE_START_CONTROLLER, kuka_drivers_core::EVENT_BROADCASTER};
 
   return RobotManagerBase::cleanup_driver(controllers_to_deactivate);
 }

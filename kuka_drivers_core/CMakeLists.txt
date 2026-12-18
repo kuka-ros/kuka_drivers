@@ -28,7 +28,9 @@ add_library(kuka_drivers_core SHARED
   src/parameter_handler.cpp
   src/controller_handler.cpp
   src/joint_interface_validator.cpp
+  src/interpolation_count_tracker.cpp
 )
+target_compile_features(kuka_drivers_core PUBLIC cxx_std_17)
 ament_target_dependencies(kuka_drivers_core rclcpp rclcpp_lifecycle lifecycle_msgs hardware_interface)
 
 add_executable(lifecycle_manager
@@ -74,7 +76,9 @@ install(TARGETS ${PROJECT_NAME} lifecycle_manager
 ament_export_include_directories(include)
 
 if(BUILD_TESTING)
-
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_interpolation_count_tracker test/test_interpolation_count_tracker.cpp)
+  target_link_libraries(test_interpolation_count_tracker ${PROJECT_NAME})
 endif()
 
 ament_package()
