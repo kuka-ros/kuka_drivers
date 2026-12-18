@@ -155,7 +155,7 @@ open_loop_control: true
 
 Since ROS 2 Jazzy, `ros2_control` supports asynchronous hardware interfaces. With this feature enabled, multiple robots can be started within the same `controller_manager`, because each hardware interface can run in its own asynchronous execution context, the blocking `read()` methods no longer cause an issue.
 
-For a multi-robot setup, a dedicated robot description xacro should be created that loads both robot models in one file using launch arguments (for example robot model names, prefixes and optional namespace-specific parameters). This combined xacro is then passed as the single `robot_description` to the control node. It is important that the synchronous hardware interface is activated last, because all component activation steps acquire a lock that blocks the read-write loop of the synchronous thread, therefore activation would starve out the already active hardware interface of the main thread.
+For a multi-robot setup, a dedicated robot description xacro should be created that loads both robot models in one file using launch arguments (for example robot model names, prefixes and optional namespace-specific parameters). This combined xacro is then passed as the single `robot_description` to the control node. The dual-arm template runs both hardware interfaces asynchronously with `self_paced` scheduling. For custom setups mixing synchronous and asynchronous hardware, activate the synchronous interface last because component activation blocks the main read-write loop.
 
 A dedicated launch file is also required for this setup. It should declare the arguments of all robots, generate the combined xacro, start one `controller_manager`, and spawn the controllers for all robots with the correct names and configuration files. Configuration files still need to be adapted to the corresponding namespaces and prefixed joint names. An example setup is available in the `kuka_multi_robot_examples` package: [examples/kuka_multi_robot_examples](https://github.com/kroshu/examples/tree/master/kuka_multi_robot_examples).
 
@@ -168,7 +168,7 @@ To plan with Moveit and a multi-arm setup, the moveit configuration also has to 
 
 ### Dual-arm timing scenarios
 
-The following timing constraints apply in all cases due to `ros2_control` behavior:
+The following scenarios illustrate the previous setup with one synchronous and one detached asynchronous interface, not the current dual-arm template:
 - Main-thread `read` starts immediately after `write` finishes, so this thread is not idle.
 - Async-thread `read` is called at a fixed rate (defined by the controller manager update rate), so there is an idle period after every `write`.
 - KRCs send motion states every 4 ms, but jitter is possible.

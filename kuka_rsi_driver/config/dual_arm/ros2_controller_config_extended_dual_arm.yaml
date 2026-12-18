@@ -1,6 +1,6 @@
 /**/controller_manager:
   ros__parameters:
-    update_rate: 25000  # Hz
+    update_rate: 250  # Hz
 
     defaults:
       allow_controller_activation_with_inactive_hardware: true
