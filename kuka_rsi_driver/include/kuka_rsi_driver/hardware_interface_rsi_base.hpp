@@ -33,7 +33,7 @@
 #include "kuka/external-control-sdk/kss/rsi/robot_interface.h"
 #include "kuka_drivers_core/control_mode.hpp"
 #include "kuka_drivers_core/hardware_event.hpp"
-#include "kuka_rsi_driver/interpolation_count_tracker.hpp"
+#include "kuka_drivers_core/interpolation_count_tracker.hpp"
 #include "kuka_rsi_driver/robot_status_manager.hpp"
 #include "kuka_rsi_driver/visibility_control.h"
 
@@ -136,7 +136,7 @@ protected:
     std::chrono::steady_clock::time_point last_msg_received_time{};
     uint64_t packet_loss_count = 0;
     uint64_t last_ipoc = 0;
-    InterpolationCountTracker interpolation_count_tracker;
+    kuka_drivers_core::InterpolationCountTracker interpolation_count_tracker;
   };
 
   struct ControlState

@@ -24,7 +24,6 @@
 
 #include "kuka_drivers_core/hardware_event.hpp"
 #include "kuka_drivers_core/hardware_interface_types.hpp"
-#include "kuka_drivers_core/hardware_interface_utils.hpp"
 #include "kuka_drivers_core/joint_interface_validator.hpp"
 #include "kuka_rsi_driver/hardware_interface_rsi_base.hpp"
 #include "kuka_rsi_driver/rsi_xml_configuration_parser.hpp"
@@ -231,46 +230,26 @@ return_type KukaRSIHardwareInterfaceBase::write(const rclcpp::Time &, const rclc
     return return_type::OK;
   }
 
-  if (!runtime_state_.is_async_hardware)
+  if (runtime_state_.is_async_hardware)
   {
-    Write();
-    return return_type::OK;
-  }
-
-  const auto interpolation_count_name = interface_prefix_ + hardware_interface::CONFIG_PREFIX +
-                                        "/" + hardware_interface::INTERPOLATION_COUNT;
-  const auto interpolation_start_count_name = interface_prefix_ +
-                                              hardware_interface::CONFIG_PREFIX + "/" +
-                                              hardware_interface::INTERPOLATION_START_COUNT;
-  const uint32_t start = static_cast<uint32_t>(get_command(interpolation_start_count_name));
-  uint32_t end = static_cast<uint32_t>(get_command(interpolation_count_name));
-
-  auto & tracker = diagnostics_state_.interpolation_count_tracker;
-  bool completed_update = tracker.process_counts(start, end);
-  if (!completed_update || tracker.requires_new_update(end))
-  {
-    const uint32_t expected_count = tracker.expected_end_count(start, end);
-    end = kuka_drivers_core::hardware_interface_utils::WaitForInterpolationCount(
-      expected_count, end, runtime_state_.is_async_hardware,
-      [this, &interpolation_count_name, &end]()
-      {
-        end = static_cast<uint32_t>(get_command(interpolation_count_name));
-        return end;
-      });
-    completed_update = end == expected_count;
-  }
-  if (!completed_update && runtime_state_.is_active)
-  {
-    RCLCPP_WARN(
-      logger_,
-      "interpolation_count sequencing unresolved before write: start %u, end %u, hardware is %s; "
-      "expected one new completed update with an established counter offset",
-      start, end, runtime_state_.is_async_hardware ? "async" : "sync");
+    const auto interpolation_count_name = interface_prefix_ + hardware_interface::CONFIG_PREFIX +
+                                          "/" + hardware_interface::INTERPOLATION_COUNT;
+    const auto interpolation_start_count_name = interface_prefix_ +
+                                                hardware_interface::CONFIG_PREFIX + "/" +
+                                                hardware_interface::INTERPOLATION_START_COUNT;
+    const uint32_t start = static_cast<uint32_t>(get_command(interpolation_start_count_name));
+    const auto update = diagnostics_state_.interpolation_count_tracker.wait_for_update(
+      start, [this, &interpolation_count_name]()
+      { return static_cast<uint32_t>(get_command(interpolation_count_name)); });
+    if (!update.completed)
+    {
+      RCLCPP_WARN(
+        logger_, "Interpolation update incomplete before write: start=%u, end=%u", start,
+        update.end);
+    }
   }
 
   Write();
-  tracker.mark_written(end);
-
   return return_type::OK;
 }
 
